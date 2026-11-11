@@ -13,14 +13,15 @@
     <title>{% block title %}Medication made simple{% endblock title %} Dosely</title>
   </head>
 
-  <body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+  <body class="flex min-h-dvh flex-col bg-slate-50 text-slate-900 antialiased">
     <a
       href="#content"
       class="sr-only rounded-lg bg-white px-5 py-4 text-lg font-bold text-sky-950 shadow-lg focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:outline-none focus:ring-4 focus:ring-sky-700/30">
       Skip to main content
     </a>
 
-    <header class="border-b border-slate-200 bg-white">
+    <!-- Navigation concept created for Dosely; adapted to Flask session state and Tailwind utilities. -->
+    <header class="shrink-0 border-b border-slate-200 bg-white">
       <nav class="mx-auto flex min-h-20 max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8" aria-label="Main navigation">
         <a
           href="{{ url_for('index') if session.get('user_id') else url_for('login') }}"
@@ -65,7 +66,8 @@
       </nav>
     </header>
 
-    <main id="content" class="mx-auto w-full max-w-7xl">{% block main %}{% endblock main %}</main>
+    <!-- Page content is supplied by each Flask/Jinja template and expands within the viewport shell. -->
+    <main id="content" class="mx-auto flex w-full max-w-7xl flex-1 flex-col">{% block main %}{% endblock main %}</main>
 
     <script src="https://cdn.jsdelivr.net/npm/flowbite@4.0.1/dist/flowbite.min.js"></script>
   </body>
