@@ -65,6 +65,13 @@
     <!-- Page content is supplied by each Flask/Jinja template and expands within the viewport shell. -->
     <main id="content" class="mx-auto flex w-full max-w-7xl flex-1 flex-col">{% block main %}{% endblock main %}</main>
 
+    <footer class="print-hide mx-auto max-w-5xl px-4 pb-10 text-base text-slate-600 sm:px-6">
+      <p class="border-t border-slate-300 pt-4">
+        Dosely organizes and records medication information. It does not diagnose, interpret, or replace your doctor. If you have any questions, consult a
+        healthcare professional.
+      </p>
+    </footer>
+
     <script src="https://cdn.jsdelivr.net/npm/flowbite@4.0.1/dist/flowbite.min.js"></script>
   </body>
 </html>
