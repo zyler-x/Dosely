@@ -6,11 +6,11 @@
     <meta name="csrf-token" content="{{ csrf_token() }}" />
     <meta name="description" content="Dosely helps you keep your medication routine clear and organized." />
 
-    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml" />
+    <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml" />
     <link href="https://cdn.jsdelivr.net/npm/flowbite@4.0.1/dist/flowbite.min.css" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 
-    <title>{% block title %}Medication made simple{% endblock title %} Dosely</title>
+    <title>{% block title %} Dosely · {% endblock title %}</title>
   </head>
 
   <body class="flex min-h-dvh flex-col bg-slate-50 text-slate-900 antialiased">
@@ -27,11 +27,7 @@
           href="{{ url_for('index') if session.get('user_id') else url_for('login') }}"
           class="inline-flex min-h-12 items-center gap-3 rounded-lg text-sky-950 focus:outline-none focus:ring-4 focus:ring-sky-700/25"
           aria-label="Dosely home">
-          <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-950 text-white" aria-hidden="true">
-            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none">
-              <path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
-            </svg>
-          </span>
+          <img class="h-11 w-11 rounded-2xl" src="{{ url_for('static', filename='img/icon.svg') }}" alt="" />
           <span class="text-2xl font-bold tracking-tight">Dosely</span>
         </a>
 
