@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Pastillero">
+  <rect width="64" height="64" rx="14" fill="#082f49"/>
+  <g transform="rotate(-45 32 32)">
+    <rect x="15" y="23" width="34" height="18" rx="9" fill="#ffffff"/>
+    <path d="M15 32a9 9 0 0 1 9-9h8v18h-8a9 9 0 0 1-9-9Z" fill="#38bdf8"/>
+  </g>
+</svg>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="csrf-token" content="{{ csrf_token() }}" />
+    <meta name="description" content="Dosely helps you keep your medication routine clear and organized." />
+
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml" />
+    <link href="https://cdn.jsdelivr.net/npm/flowbite@4.0.1/dist/flowbite.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+    <title>{% block title %}Medication made simple{% endblock title %} Dosely</title>
+  </head>
+
+  <body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+    <a
+      href="#content"
+      class="sr-only rounded-lg bg-white px-5 py-4 text-lg font-bold text-sky-950 shadow-lg focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:outline-none focus:ring-4 focus:ring-sky-700/30">
+      Skip to main content
+    </a>
+
+    <header class="border-b border-slate-200 bg-white">
+      <nav class="mx-auto flex min-h-20 max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8" aria-label="Main navigation">
+        <a
+          href="{{ url_for('index') if session.get('user_id') else url_for('login') }}"
+          class="inline-flex min-h-12 items-center gap-3 rounded-lg text-sky-950 focus:outline-none focus:ring-4 focus:ring-sky-700/25"
+          aria-label="Dosely home">
+          <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-950 text-white" aria-hidden="true">
+            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none">
+              <path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="text-2xl font-bold tracking-tight">Dosely</span>
+        </a>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          {% if session.get('user_id') %}
+          <a
+            href="{{ url_for('index') }}"
+            class="inline-flex min-h-12 items-center rounded-xl px-4 text-base font-semibold text-slate-800 hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-sky-700/25 sm:px-5"
+            >Home</a
+          >
+          <form action="{{ url_for('logout') }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button
+              type="submit"
+              class="inline-flex min-h-12 items-center justify-center rounded-xl border-2 border-sky-900 px-4 text-base font-semibold text-sky-950 hover:bg-sky-50 focus:outline-none focus:ring-4 focus:ring-sky-700/25 sm:px-5">
+              Sign out
+            </button>
+          </form>
+          {% else %}
+          <a
+            href="{{ url_for('login') }}"
+            class="inline-flex min-h-12 items-center rounded-xl px-4 text-base font-semibold text-slate-800 hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-sky-700/25 sm:px-5"
+            >Sign in</a
+          >
+          <a
+            href="{{ url_for('register') }}"
+            class="inline-flex min-h-12 items-center justify-center rounded-xl bg-sky-900 px-4 text-base font-semibold text-white hover:bg-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/25 sm:px-5"
+            >Register</a
+          >
+          {% endif %}
+        </div>
+      </nav>
+    </header>
+
+    <main id="content" class="mx-auto w-full max-w-7xl">{% block main %}{% endblock main %}</main>
+
+    <script src="https://cdn.jsdelivr.net/npm/flowbite@4.0.1/dist/flowbite.min.js"></script>
+  </body>
+</html>

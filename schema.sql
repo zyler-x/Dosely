@@ -1,0 +1,49 @@
+CREATE TABLE IF NOT EXISTS users (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    username    TEXT NOT NULL UNIQUE,
+    hash        TEXT NOT NULL,
+    name        TEXT NOT NULL,
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS medications (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id        INTEGER NOT NULL REFERENCES users(id),
+    name           TEXT NOT NULL,
+    dosage         TEXT NOT NULL,            -- e.g. "500 mg"
+    form           TEXT,                     -- 'pill' | 'syrup' | 'drops' ...
+    stock_current  REAL NOT NULL DEFAULT 0,  -- units left (never < 0)
+    stock_min      REAL NOT NULL DEFAULT 7,  -- alert threshold
+    notes          TEXT,                     -- "with food", "fasting" ...
+    active         INTEGER NOT NULL DEFAULT 1,
+    created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- A schedule never changes meaning. To change it, close it with end_date and
+-- create a new one: history keeps the schedule that was in force.
+CREATE TABLE IF NOT EXISTS schedules (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    medication_id  INTEGER NOT NULL REFERENCES medications(id),
+    time           TEXT NOT NULL,            -- "08:30" (local time)
+    weekdays       TEXT NOT NULL DEFAULT '0,1,2,3,4,5,6',  -- 0 = Monday
+    quantity       REAL NOT NULL DEFAULT 1,  -- units per intake
+    start_date     DATE NOT NULL,
+    end_date       DATE                      -- NULL = currently in force
+);
+
+CREATE TABLE IF NOT EXISTS intakes (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    schedule_id   INTEGER NOT NULL REFERENCES schedules(id),
+    scheduled_at  TEXT NOT NULL,             -- local ISO "2026-11-07T08:30"
+    status        TEXT NOT NULL DEFAULT 'pending',
+                  -- 'pending' | 'taken' | 'skipped'
+    quantity      REAL NOT NULL,             -- units deducted when logged
+    logged_at     TEXT,                      -- when it was logged (local ISO)
+    notes         TEXT,                      -- extra 2: note per intake
+    UNIQUE (schedule_id, scheduled_at)       -- avoids duplicates on generation
+);
+
+CREATE INDEX IF NOT EXISTS idx_medications_user
+    ON medications(user_id, active);
+CREATE INDEX IF NOT EXISTS idx_intakes_scheduled_at
+    ON intakes(scheduled_at);

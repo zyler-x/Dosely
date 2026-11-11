@@ -1,8 +1,8 @@
-import sqlite3
+import os, sqlite3
 from pathlib import Path
 
 BASE = Path(__file__).parent
-DB = BASE / "pastillero.db"
+DB = Path(os.environ.get("PILLBOX_DB", BASE / "pillbox.db"))
 SCHEMA = BASE / "schema.sql"
 
 def init_db():
@@ -12,4 +12,4 @@ def init_db():
 
 if __name__ == "__main__":
     init_db()
-    print("Base de datos lista:", DB)
+    print("Database ready:", DB)
