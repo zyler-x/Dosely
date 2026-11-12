@@ -8,7 +8,7 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 from init_db import init_db, DB
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from helpers import login_required, parse_amount
+from helpers import format_time_12h, login_required, parse_amount, parse_schedule_form
 
 # Configure application
 app = Flask(__name__)
@@ -103,8 +103,11 @@ def index():
            JOIN medications AS m ON m.id = s.medication_id
            WHERE m.user_id = ? AND m.active = 1
              AND substr(i.scheduled_at, 1, 10) = ?
+             AND s.start_date <= ? AND (s.end_date IS NULL OR s.end_date >= ?)
            ORDER BY s.time""",
         user_id,
+        today_text,
+        today_text,
         today_text,
     )
 
@@ -119,7 +122,7 @@ def index():
 
         quantity = float(intake["quantity"])
         intake["quantity_label"] = str(int(quantity)) if quantity.is_integer() else f"{quantity:g}"
-        intake["time_label"] = intake["time"][:5]
+        intake["time_label"] = format_time_12h(intake["time"])
         intakes_by_medication[medication_id].append(intake)
         total_quantity += quantity
         if intake["status"] == "taken":
@@ -160,7 +163,8 @@ def index():
         )
 
     remaining_quantity = max(0.0, total_quantity - taken_quantity - skipped_quantity)
-    progress = round(taken_quantity / total_quantity * 100) if total_quantity else 0
+    completed_quantity = taken_quantity + skipped_quantity
+    progress = round(completed_quantity / total_quantity * 100) if total_quantity else 0
 
     return render_template(
         "index.html",
@@ -168,6 +172,7 @@ def index():
         low_stock=low_stock,
         today_label=f"{today.strftime('%A, %B')} {today.day}, {today.year}",
         total_quantity_label=f"{total_quantity:g}",
+        completed_quantity_label=f"{completed_quantity:g}",
         taken_quantity_label=f"{taken_quantity:g}",
         skipped_quantity_label=f"{skipped_quantity:g}",
         remaining_quantity_label=f"{remaining_quantity:g}",
@@ -230,27 +235,6 @@ def update_intake_status(intake_id):
     flash(message, "success")
     return redirect("/")
 
-
-@app.route("/medications/<int:medication_id>/note", methods=["POST"])
-@login_required
-def update_medication_note(medication_id):
-    rows = db.execute(
-        "SELECT id FROM medications WHERE id = ? AND user_id = ? AND active = 1",
-        medication_id,
-        session["user_id"],
-    )
-    if not rows:
-        abort(404)
-
-    note = request.form.get("note", "").strip()[:280]
-    db.execute(
-        "UPDATE medications SET notes = ? WHERE id = ? AND user_id = ?",
-        note or None,
-        medication_id,
-        session["user_id"],
-    )
-    flash("Medication note saved.", "success")
-    return redirect("/")
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -325,7 +309,7 @@ def logout():
     session.clear()
     return redirect("/login")
     
-MEDICATION_FORMS = {"tablet", "capsule", "pill", "drops", "liquid", "inhaler", "patch", "other"}
+MEDICATION_FORMS = {"tablet", "capsule", "pill", "drops", "syrup", "liquid", "inhaler", "patch", "other"}
 @app.route("/add-medication", methods=["GET", "POST"])
 @login_required
 def add_medication():
@@ -334,9 +318,7 @@ def add_medication():
         "dosage": "",
         "form": "tablet",
         "stock_current": "",
-        "dose_quantity": "1",
-        "times_per_day": "1",
-        "times": ["08:00", "", "", "", "", ""],
+        "schedule_rows": [{"time": "8:00 AM", "quantity": "1", "weekdays": [str(day) for day in range(7)]}],
         "notes": "",
     }
 
@@ -346,13 +328,10 @@ def add_medication():
             dosage=request.form.get("dosage", "").strip(),
             form=request.form.get("form", "").strip(),
             stock_current=request.form.get("stock_current", "").strip(),
-            dose_quantity=request.form.get("dose_quantity", "").strip(),
-            times_per_day=request.form.get("times_per_day", "").strip(),
             notes=request.form.get("notes", "").strip(),
         )
-        values["times"] = [request.form.get(f"time_{slot}", "").strip() for slot in range(1, 7)]
+        values["schedule_rows"], parsed_schedules, errors = parse_schedule_form(request.form)
 
-        errors = []
         if not values["name"]:
             errors.append("Enter the medication name.")
         if not values["dosage"]:
@@ -363,35 +342,6 @@ def add_medication():
         stock_current = parse_amount(values["stock_current"])
         if stock_current is None or stock_current < 0:
             errors.append("Enter a valid current stock amount (zero or more).")
-
-        dose_quantity = parse_amount(values["dose_quantity"])
-        if dose_quantity is None or dose_quantity <= 0:
-            errors.append("Enter a dose amount greater than zero.")
-
-        try:
-            times_per_day = int(values["times_per_day"])
-            if not 1 <= times_per_day <= 6:
-                raise ValueError
-        except ValueError:
-            times_per_day = 0
-            errors.append("Choose between 1 and 6 doses per day.")
-
-        active_times = values["times"][:times_per_day] if times_per_day else []
-        if times_per_day and any(not time for time in active_times):
-            errors.append("Enter a time for each daily dose.")
-        if times_per_day and any(values["times"][times_per_day:]):
-            errors.append("Only enter as many dose times as the number selected per day.")
-        parsed_times = []
-        for time in active_times:
-            if not time:
-                continue
-            try:
-                parsed_times.append(datetime.strptime(time, "%H:%M").strftime("%H:%M"))
-            except ValueError:
-                errors.append("Enter each dose time in hours and minutes.")
-                break
-        if len(set(parsed_times)) != len(parsed_times):
-            errors.append("Each daily dose needs a different time.")
 
         if errors:
             return render_template("add-medication.html", values=values, errors=errors)
@@ -408,13 +358,14 @@ def add_medication():
             values["notes"] or None,
         )
 
-        for time in parsed_times:
+        for schedule in parsed_schedules:
             db.execute(
                 """INSERT INTO schedules (medication_id, time, weekdays, quantity, start_date)
-                   VALUES (?, ?, '0,1,2,3,4,5,6', ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?)""",
                 medication_id,
-                time,
-                float(dose_quantity),
+                schedule["time"],
+                schedule["weekdays"],
+                schedule["quantity"],
                 date.today().isoformat(),
             )
 
@@ -422,6 +373,170 @@ def add_medication():
         return redirect("/")
 
     return render_template("add-medication.html", values=values, errors=[])
+
+
+@app.route("/medications/<int:medication_id>/edit", methods=["GET", "POST"])
+@login_required
+def edit_medication(medication_id):
+    rows = db.execute(
+        """SELECT id, name, dosage, form, stock_current, notes
+           FROM medications WHERE id = ? AND user_id = ? AND active = 1""",
+        medication_id,
+        session["user_id"],
+    )
+    if not rows:
+        abort(404)
+    medication = rows[0]
+    today = date.today()
+    today_text = today.isoformat()
+
+    schedules = db.execute(
+        """SELECT id, time, quantity, weekdays, start_date
+           FROM schedules
+           WHERE medication_id = ? AND (end_date IS NULL OR end_date >= ?)
+           ORDER BY start_date DESC, time""",
+        medication_id,
+        today_text,
+    )
+    latest_start = schedules[0]["start_date"] if schedules else None
+    current_schedules = [schedule for schedule in schedules if schedule["start_date"] == latest_start]
+    values = {
+        "name": medication["name"],
+        "dosage": medication["dosage"],
+        "form": medication["form"] or "tablet",
+        "stock_current": f"{float(medication['stock_current']):g}",
+        "schedule_rows": [
+            {
+                "time": format_time_12h(schedule["time"]),
+                "quantity": f"{float(schedule['quantity']):g}",
+                "weekdays": [day.strip() for day in (schedule["weekdays"] or "").split(",") if day.strip()],
+            }
+            for schedule in current_schedules
+        ] or [{"time": "8:00 AM", "quantity": "1", "weekdays": [str(day) for day in range(7)]}],
+        "notes": medication["notes"] or "",
+    }
+
+    if request.method == "POST":
+        values.update(
+            name=request.form.get("name", "").strip(),
+            dosage=request.form.get("dosage", "").strip(),
+            form=request.form.get("form", "").strip(),
+            stock_current=request.form.get("stock_current", "").strip(),
+            notes=request.form.get("notes", "").strip(),
+        )
+        values["schedule_rows"], parsed_schedules, errors = parse_schedule_form(request.form)
+
+        if not values["name"]:
+            errors.append("Enter the medication name.")
+        if not values["dosage"]:
+            errors.append("Enter the strength, for example 500 mg.")
+        if values["form"] not in MEDICATION_FORMS:
+            errors.append("Choose a medication form.")
+
+        stock_current = parse_amount(values["stock_current"])
+        if stock_current is None or stock_current < 0:
+            errors.append("Enter a valid current stock amount (zero or more).")
+
+        if errors:
+            return render_template(
+                "edit-medication.html",
+                medication=medication,
+                values=values,
+                errors=errors,
+            )
+
+        completed_today = db.execute(
+            """SELECT i.status, i.logged_at, i.scheduled_at, i.quantity
+               FROM intakes AS i
+               JOIN schedules AS s ON s.id = i.schedule_id
+               WHERE s.medication_id = ? AND s.start_date <= ?
+                 AND (s.end_date IS NULL OR s.end_date >= ?)
+                 AND substr(i.scheduled_at, 1, 10) = ?
+                 AND i.status IN ('taken', 'skipped')
+               ORDER BY i.scheduled_at""",
+            medication_id,
+            today_text,
+            today_text,
+            today_text,
+        )
+
+        db.execute(
+            """UPDATE medications
+               SET name = ?, dosage = ?, form = ?, stock_current = ?, notes = ?
+               WHERE id = ? AND user_id = ?""",
+            values["name"],
+            values["dosage"],
+            values["form"],
+            float(stock_current),
+            values["notes"] or None,
+            medication_id,
+            session["user_id"],
+        )
+        db.execute(
+            """DELETE FROM intakes
+               WHERE status = 'pending' AND substr(scheduled_at, 1, 10) = ?
+                 AND schedule_id IN (
+                   SELECT id FROM schedules
+                   WHERE medication_id = ? AND start_date <= ?
+                     AND (end_date IS NULL OR end_date >= ?)
+                 )""",
+            today_text,
+            medication_id,
+            today_text,
+            today_text,
+        )
+
+        previous_day = (today - timedelta(days=1)).isoformat()
+        db.execute(
+            """UPDATE schedules SET end_date = ?
+               WHERE medication_id = ? AND start_date <= ?
+                 AND (end_date IS NULL OR end_date >= ?)""",
+            previous_day,
+            medication_id,
+            today_text,
+            today_text,
+        )
+        db.execute(
+            """DELETE FROM schedules
+               WHERE medication_id = ? AND start_date > ?
+                 AND NOT EXISTS (SELECT 1 FROM intakes WHERE intakes.schedule_id = schedules.id)""",
+            medication_id,
+            today_text,
+        )
+
+        today_schedule_index = 0
+        for schedule in parsed_schedules:
+            schedule_id = db.execute(
+                """INSERT INTO schedules (medication_id, time, weekdays, quantity, start_date)
+                   VALUES (?, ?, ?, ?, ?)""",
+                medication_id,
+                schedule["time"],
+                schedule["weekdays"],
+                schedule["quantity"],
+                today_text,
+            )
+            if today.weekday() in schedule["days"]:
+                carried_intake = completed_today[today_schedule_index] if today_schedule_index < len(completed_today) else None
+                today_schedule_index += 1
+                db.execute(
+                    """INSERT INTO intakes (schedule_id, scheduled_at, status, quantity, logged_at)
+                       VALUES (?, ?, ?, ?, ?)""",
+                    schedule_id,
+                    f"{today_text}T{schedule['time']}",
+                    carried_intake["status"] if carried_intake else "pending",
+                    float(carried_intake["quantity"]) if carried_intake else schedule["quantity"],
+                    carried_intake["logged_at"] if carried_intake else None,
+                )
+
+        flash(f"{values['name']} has been updated. The new schedule applies today.", "success")
+        return redirect("/")
+
+    return render_template(
+        "edit-medication.html",
+        medication=medication,
+        values=values,
+        errors=[],
+    )
 
 
 @app.route("/medications/<int:medication_id>/refill", methods=["GET", "POST"])

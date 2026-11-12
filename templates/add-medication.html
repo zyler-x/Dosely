@@ -1,5 +1,24 @@
 {% extends "layout.html" %}
 {% block title %}Add medication{% endblock %}
+{% block page_styles %}
+<!-- Flatpickr's time-only picker is configured for AM/PM and five-minute increments; see https://flatpickr.js.org/examples/ and https://flatpickr.js.org/options/. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css" />
+<style>
+  .flatpickr-time {
+    height: 3.5rem !important;
+    max-height: none !important;
+  }
+  .flatpickr-time input,
+  .flatpickr-time .flatpickr-am-pm,
+  .flatpickr-time .numInputWrapper {
+    height: 3.25rem !important;
+    font-size: 1.25rem !important;
+  }
+  .flatpickr-time .flatpickr-am-pm {
+    line-height: 3.25rem !important;
+  }
+</style>
+{% endblock page_styles %}
 {% block main %}
 
 <!-- Form design is original to Dosely and adapts Flowbite's input, select, and button patterns: https://flowbite.com/docs/forms/input-field/ , https://flowbite.com/docs/forms/select/ , https://flowbite.com/docs/components/buttons/ . Controls and labels are enlarged for readability and easier activation. -->
@@ -21,7 +40,7 @@
       </div>
       {% endif %}
 
-      <form method="post" class="space-y-8">
+      <form method="post" data-dose-schedule-form class="space-y-8">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 
         <fieldset class="space-y-5">
@@ -42,6 +61,7 @@
                 <option value="capsule" {% if values.form == 'capsule' %}selected{% endif %}>Capsule</option>
                 <option value="pill" {% if values.form == 'pill' %}selected{% endif %}>Pill</option>
                 <option value="drops" {% if values.form == 'drops' %}selected{% endif %}>Drops</option>
+                <option value="syrup" {% if values.form == 'syrup' %}selected{% endif %}>Syrup</option>
                 <option value="liquid" {% if values.form == 'liquid' %}selected{% endif %}>Liquid</option>
                 <option value="inhaler" {% if values.form == 'inhaler' %}selected{% endif %}>Inhaler</option>
                 <option value="patch" {% if values.form == 'patch' %}selected{% endif %}>Patch</option>
@@ -56,33 +76,7 @@
           </div>
         </fieldset>
 
-        <fieldset class="space-y-5 border-t border-slate-200 pt-6">
-          <legend class="mb-1 text-xl font-bold text-slate-950">Daily schedule</legend>
-          <div class="max-w-sm">
-            <label for="times_per_day" class="mb-2 block text-base font-semibold text-slate-950">How many times per day?</label>
-            <select id="times_per_day" name="times_per_day" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20">
-              {% for count in range(1, 7) %}
-              <option value="{{ count }}" {% if values.times_per_day == count|string %}selected{% endif %}>{{ count }} time{% if count != 1 %}s{% endif %} per day</option>
-              {% endfor %}
-            </select>
-            <label for="dose_quantity" class="mb-2 mt-5 block text-base font-semibold text-slate-950">Amount to take each time</label>
-            <input id="dose_quantity" name="dose_quantity" type="number" min="0.01" step="any" inputmode="decimal" value="{{ values.dose_quantity }}" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm placeholder:text-slate-500 focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" />
-            <p class="mt-2 text-base leading-6 text-slate-700">For example, enter 1 tablet per dose or 5 drops per dose.</p>
-          </div>
-
-          <div>
-            <h2 class="text-lg font-bold text-slate-950">Dose times</h2>
-            <p class="mb-4 mt-1 text-base leading-6 text-slate-700">Enter one time for each dose you selected. Leave the other times blank. The schedule repeats every day.</p>
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {% for slot in range(1, 7) %}
-              <div>
-                <label for="time_{{ slot }}" class="mb-2 block text-base font-semibold text-slate-950">Dose {{ slot }} time{% if slot > 1 %} (if needed){% endif %}</label>
-                <input id="time_{{ slot }}" name="time_{{ slot }}" type="time" value="{{ values.times[slot - 1] }}" {% if slot == 1 %}required{% endif %} class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" />
-              </div>
-              {% endfor %}
-            </div>
-          </div>
-        </fieldset>
+        {% include "partials/schedule-rows.html" %}
 
         <fieldset class="space-y-4 border-t border-slate-200 pt-6">
           <legend class="text-xl font-bold text-slate-950">Optional care note</legend>
@@ -99,3 +93,7 @@
   </div>
 </section>
 {% endblock %}
+{% block page_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
+<script src="{{ url_for('static', filename='js/dose-schedule.js') }}"></script>
+{% endblock page_scripts %}

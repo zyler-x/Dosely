@@ -11,6 +11,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 
     <title>{% block title %} Dosely · {% endblock title %}</title>
+    {% block page_styles %}{% endblock page_styles %}
   </head>
 
   <body class="flex min-h-dvh flex-col bg-slate-50 text-slate-900 antialiased">
@@ -73,5 +74,6 @@
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/flowbite@4.0.1/dist/flowbite.min.js"></script>
+    {% block page_scripts %}{% endblock page_scripts %}
   </body>
 </html>
