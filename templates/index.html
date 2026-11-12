@@ -1,8 +1,8 @@
-{% extends "layout.html" %}
-{% block title %}Today's medication plan{% endblock %}
-{% block main %}
+{% extends "layout.html" %} {% block title %}Today's medication plan{% endblock %} {% block main %}
 
-<!-- Original dashboard concept created for Dosely and shaped around its medications, schedules, and intake records; no external dashboard template was copied. Accessibility decisions were informed by W3C WCAG 2.2 SC 2.5.5 Target Size (Enhanced) (https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html) and SC 1.4.3 Contrast (Minimum) (https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). -->
+<!-- Original dashboard concept created for Dosely and shaped around its medications, schedules, and intake records; no external dashboard template was copied.
+     Accessibility decisions were informed by W3C WCAG 2.2 SC 2.5.5 Target Size (Enhanced) (https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html) 
+     and SC 1.4.3 Contrast (Minimum) (https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). -->
 <section class="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8" aria-labelledby="dashboard-title">
   <div class="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
     <div>
@@ -10,17 +10,29 @@
       <h1 id="dashboard-title" class="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Today's medication plan</h1>
       <p class="mt-2 text-lg leading-7 text-slate-700">Your daily doses, stock, and care notes in one place.</p>
     </div>
-    <div class="inline-flex min-h-12 w-fit items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-base font-medium text-slate-700 shadow-sm">
+    <div
+      class="inline-flex min-h-12 w-fit items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-base font-medium text-slate-700 shadow-sm">
       <span class="h-3 w-3 rounded-full bg-sky-700" aria-hidden="true"></span>
       Today's progress
     </div>
   </div>
 
   {% if low_stock %}
-  <aside class="mb-6 rounded-2xl border-2 border-amber-500 bg-amber-50 p-5 shadow-sm sm:p-6" role="alert" aria-live="assertive" aria-labelledby="stock-alert-title">
+  <aside
+    class="mb-6 rounded-2xl border-2 border-amber-500 bg-amber-50 p-5 shadow-sm sm:p-6"
+    role="alert"
+    aria-live="assertive"
+    aria-labelledby="stock-alert-title">
     <div class="flex items-start gap-4">
       <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-200 text-amber-950" aria-hidden="true">
-        <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none"><path d="M12 9v4m0 4h.01M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3l-7.5-13.1a2 2 0 0 0-3.4 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none">
+          <path
+            d="M12 9v4m0 4h.01M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3l-7.5-13.1a2 2 0 0 0-3.4 0Z"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round" />
+        </svg>
       </span>
       <div>
         <h2 id="stock-alert-title" class="text-xl font-bold text-amber-950 sm:text-2xl">Medication running low</h2>
@@ -33,17 +45,13 @@
       </div>
     </div>
   </aside>
-  {% endif %}
-
-  {% with messages = get_flashed_messages(with_categories=true) %}
-  {% if messages %}
+  {% endif %} {% with messages = get_flashed_messages(with_categories=true) %} {% if messages %}
   <div class="mb-6 space-y-3" role="status" aria-live="polite" aria-atomic="true">
     {% for category, message in messages %}
     <p class="rounded-xl border border-emerald-300 bg-emerald-50 px-5 py-4 text-lg font-semibold text-emerald-950">{{ message }}</p>
     {% endfor %}
   </div>
-  {% endif %}
-  {% endwith %}
+  {% endif %} {% endwith %}
 
   <section class="mb-8 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="progress-title">
     <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -53,7 +61,14 @@
       </div>
       <p class="text-3xl font-bold tabular-nums text-sky-950" aria-hidden="true">{{ progress }}%</p>
     </div>
-    <div class="h-5 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label="Today's medication taken" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ progress }}" aria-valuetext="{{ progress }} percent taken">
+    <div
+      class="h-5 overflow-hidden rounded-full bg-slate-200"
+      role="progressbar"
+      aria-label="Today's medication taken"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-valuenow="{{ progress }}"
+      aria-valuetext="{{ progress }} percent taken">
       <div class="h-full rounded-full bg-sky-800 transition-all duration-500" style="width: {{ progress }}%"></div>
     </div>
     <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-base font-medium text-slate-700">
@@ -63,8 +78,14 @@
   </section>
 
   <div class="mb-4 flex items-center justify-between gap-3">
-    <h2 class="text-2xl font-bold tracking-tight text-slate-950">Your medications</h2>
-    <span class="rounded-full bg-slate-200 px-3 py-1.5 text-base font-semibold text-slate-800">{{ medications|length }} total</span>
+    <div>
+      <h2 class="text-2xl font-bold tracking-tight text-slate-950">Your medications</h2>
+      <p class="mt-1 text-base text-slate-700">{{ medications|length }} total</p>
+    </div>
+    <a href="{{ url_for('add_medication') }}" class="inline-flex min-h-14 shrink-0 items-center justify-center gap-2 rounded-xl bg-sky-900 px-5 text-base font-bold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/25 sm:text-lg">
+      <span aria-hidden="true" class="text-2xl leading-none">+</span>
+      Add medication
+    </a>
   </div>
 
   {% if medications %}
@@ -75,11 +96,18 @@
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="flex min-w-0 items-start gap-4">
             <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-950" aria-hidden="true">
-              <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none"><path d="m10.2 13.8 3.6-3.6m-5.6 7.6 7.6-7.6a4 4 0 0 0-5.7-5.7l-7.6 7.6a4 4 0 0 0 5.7 5.7Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="m10.2 13.8 3.6-3.6m-5.6 7.6 7.6-7.6a4 4 0 0 0-5.7-5.7l-7.6 7.6a4 4 0 0 0 5.7 5.7Z"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round" />
+              </svg>
             </span>
             <div class="min-w-0">
               <h3 class="break-words text-xl font-bold text-slate-950 sm:text-2xl">{{ medication.name }}</h3>
-              <p class="mt-1 text-lg text-slate-700">{{ medication.dosage }}{% if medication.form %} · {{ medication.form }}{% endif %}</p>
+              <p class="mt-1 text-lg text-slate-700">{{ medication.dosage }}{% if medication.form %} · {{ medication.form|capitalize }}{% endif %}</p>
             </div>
           </div>
           <div class="rounded-xl px-4 py-3 text-right {% if medication.low_stock %}bg-amber-100 text-amber-950{% else %}bg-slate-100 text-slate-800{% endif %}">
@@ -100,7 +128,10 @@
               <div class="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p class="text-lg font-bold text-slate-950">{{ intake.time_label }}</p>
-                  <p class="mt-1 text-base leading-6 text-slate-700">Take {{ intake.quantity_label }} {{ medication.unit_label if intake.quantity == 1 else medication.unit_plural_label }}{% if medication.dosage %} · {{ medication.dosage }}{% endif %}</p>
+                  <p class="mt-1 text-base leading-6 text-slate-700">
+                    Take {{ intake.quantity_label }} {{ medication.unit_label if intake.quantity == 1 else medication.unit_plural_label }}{% if
+                    medication.dosage %} · {{ medication.dosage }}{% endif %}
+                  </p>
                 </div>
                 {% if intake.status == 'taken' %}
                 <span class="rounded-full bg-emerald-100 px-3 py-1 text-base font-bold text-emerald-950">Taken</span>
@@ -110,11 +141,35 @@
                 <span class="rounded-full bg-slate-100 px-3 py-1 text-base font-bold text-slate-800">Due</span>
                 {% endif %}
               </div>
-              <form action="{{ url_for('update_intake_status', intake_id=intake.id) }}" method="post" class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Update {{ medication.name }} dose at {{ intake.time_label }}">
+              <form
+                action="{{ url_for('update_intake_status', intake_id=intake.id) }}"
+                method="post"
+                class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3"
+                aria-label="Update {{ medication.name }} dose at {{ intake.time_label }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-                <button class="min-h-12 rounded-xl border-2 px-3 text-base font-bold transition focus:outline-none focus:ring-4 focus:ring-emerald-700/25 {% if intake.status == 'taken' %}border-emerald-800 bg-emerald-800 text-white{% else %}border-emerald-800 bg-white text-emerald-950 hover:bg-emerald-50{% endif %}" type="submit" name="status" value="taken" aria-pressed="{{ 'true' if intake.status == 'taken' else 'false' }}">Taken</button>
-                <button class="min-h-12 rounded-xl border-2 px-3 text-base font-bold transition focus:outline-none focus:ring-4 focus:ring-amber-700/25 {% if intake.status == 'skipped' %}border-amber-800 bg-amber-800 text-white{% else %}border-amber-800 bg-white text-amber-950 hover:bg-amber-50{% endif %}" type="submit" name="status" value="skipped" aria-pressed="{{ 'true' if intake.status == 'skipped' else 'false' }}">Skipped</button>
-                <button class="min-h-12 rounded-xl border-2 border-slate-500 bg-white px-3 text-base font-bold text-slate-800 transition hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-slate-500/25 disabled:cursor-not-allowed disabled:opacity-50" type="submit" name="status" value="pending" {% if intake.status == 'pending' %}disabled{% endif %}>Undo</button>
+                <button
+                  class="min-h-12 rounded-xl border-2 px-3 text-base font-bold transition focus:outline-none focus:ring-4 focus:ring-emerald-700/25 {% if intake.status == 'taken' %}border-emerald-800 bg-emerald-800 text-white{% else %}border-emerald-800 bg-white text-emerald-950 hover:bg-emerald-50{% endif %}"
+                  type="submit"
+                  name="status"
+                  value="taken"
+                  aria-pressed="{{ 'true' if intake.status == 'taken' else 'false' }}">
+                  Taken
+                </button>
+                <button
+                  class="min-h-12 rounded-xl border-2 px-3 text-base font-bold transition focus:outline-none focus:ring-4 focus:ring-amber-700/25 {% if intake.status == 'skipped' %}border-amber-800 bg-amber-800 text-white{% else %}border-amber-800 bg-white text-amber-950 hover:bg-amber-50{% endif %}"
+                  type="submit"
+                  name="status"
+                  value="skipped"
+                  aria-pressed="{{ 'true' if intake.status == 'skipped' else 'false' }}">
+                  Skipped
+                </button>
+                <button
+                  class="min-h-12 rounded-xl border-2 border-slate-500 bg-white px-3 text-base font-bold text-slate-800 transition hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-slate-500/25 disabled:cursor-not-allowed disabled:opacity-50"
+                  type="submit"
+                  name="status"
+                  value="pending">
+                  Undo
+                </button>
               </form>
             </li>
             {% endfor %}
@@ -129,10 +184,25 @@
           <form action="{{ url_for('update_medication_note', medication_id=medication.id) }}" method="post" class="rounded-2xl bg-sky-50 p-4">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
             <label for="note-{{ medication.id }}" class="mb-2 block text-base font-semibold text-slate-900">A reminder for this medication</label>
-            <textarea id="note-{{ medication.id }}" name="note" maxlength="280" rows="3" class="block min-h-24 w-full resize-y rounded-xl border border-slate-400 bg-white p-3 text-base leading-6 text-slate-950 placeholder:text-slate-600 focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/15" placeholder="For example: Take with food or a full glass of water.">{{ medication.notes or '' }}</textarea>
-            <button type="submit" class="mt-3 min-h-12 w-full rounded-xl bg-sky-900 px-4 py-3 text-base font-bold text-white hover:bg-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/25">Save note</button>
+            <textarea
+              id="note-{{ medication.id }}"
+              name="note"
+              maxlength="280"
+              rows="3"
+              class="block min-h-24 w-full resize-y rounded-xl border border-slate-400 bg-white p-3 text-base leading-6 text-slate-950 placeholder:text-slate-600 focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/15"
+              placeholder="For example: Take with food or a full glass of water.">
+{{ medication.notes or '' }}</textarea
+            >
+            <button
+              type="submit"
+              class="mt-3 min-h-12 w-full rounded-xl bg-sky-900 px-4 py-3 text-base font-bold text-white hover:bg-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/25">
+              Save note
+            </button>
           </form>
         </section>
+      </div>
+      <div class="border-t border-slate-200 px-5 py-4 sm:px-6">
+        <a href="{{ url_for('refill_medication', medication_id=medication.id) }}" class="inline-flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-sky-900 px-5 text-base font-bold text-sky-950 hover:bg-sky-50 focus:outline-none focus:ring-4 focus:ring-sky-700/25 sm:w-auto sm:text-lg">Refill this medication</a>
       </div>
     </article>
     {% endfor %}
@@ -140,10 +210,23 @@
   {% else %}
   <div class="rounded-3xl border-2 border-dashed border-slate-300 bg-white px-6 py-12 text-center">
     <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-100 text-sky-950" aria-hidden="true">
-      <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none"><path d="m10.2 13.8 3.6-3.6m-5.6 7.6 7.6-7.6a4 4 0 0 0-5.7-5.7l-7.6 7.6a4 4 0 0 0 5.7 5.7Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none">
+        <path
+          d="m10.2 13.8 3.6-3.6m-5.6 7.6 7.6-7.6a4 4 0 0 0-5.7-5.7l-7.6 7.6a4 4 0 0 0 5.7 5.7Z"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round" />
+      </svg>
     </span>
     <h2 class="mt-4 text-2xl font-bold text-slate-950">No medications yet</h2>
-    <p class="mx-auto mt-2 max-w-xl text-lg leading-7 text-slate-700">Your medication list will appear here once medications have been added to your account.</p>
+    <p class="mx-auto mt-2 max-w-xl text-lg leading-7 text-slate-700">
+      Your medication list will appear here once medications have been added to your account.
+    </p>
+    <a href="{{ url_for('add_medication') }}" class="mt-6 inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-sky-900 px-6 text-lg font-bold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/25">
+      <span aria-hidden="true" class="text-2xl leading-none">+</span>
+      Add your first medication
+    </a>
   </div>
   {% endif %}
 </section>

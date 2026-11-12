@@ -1,5 +1,6 @@
 import requests
 
+from decimal import Decimal, InvalidOperation
 from flask import redirect, render_template, session
 from functools import wraps
 
@@ -42,3 +43,11 @@ def login_required(f):
         return f(*args, **kwargs)
 
     return decorated_function
+
+def parse_amount(value):
+    """Return a finite decimal amount, or None when the input is invalid."""
+    try:
+        amount = Decimal(value)
+    except (InvalidOperation, TypeError):
+        return None
+    return amount if amount.is_finite() else None

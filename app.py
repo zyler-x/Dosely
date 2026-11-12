@@ -8,7 +8,7 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 from init_db import init_db, DB
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from helpers import login_required
+from helpers import login_required, parse_amount
 
 # Configure application
 app = Flask(__name__)
@@ -38,7 +38,6 @@ if not DB.exists():
 
 # Configure CS50 Library to use SQLite database
 db = SQL(f"sqlite:///{DB}")
-
 
 @app.after_request 
 def after_request(response):
@@ -326,3 +325,141 @@ def logout():
     session.clear()
     return redirect("/login")
     
+MEDICATION_FORMS = {"tablet", "capsule", "pill", "drops", "liquid", "inhaler", "patch", "other"}
+@app.route("/add-medication", methods=["GET", "POST"])
+@login_required
+def add_medication():
+    values = {
+        "name": "",
+        "dosage": "",
+        "form": "tablet",
+        "stock_current": "",
+        "dose_quantity": "1",
+        "times_per_day": "1",
+        "times": ["08:00", "", "", "", "", ""],
+        "notes": "",
+    }
+
+    if request.method == "POST":
+        values.update(
+            name=request.form.get("name", "").strip(),
+            dosage=request.form.get("dosage", "").strip(),
+            form=request.form.get("form", "").strip(),
+            stock_current=request.form.get("stock_current", "").strip(),
+            dose_quantity=request.form.get("dose_quantity", "").strip(),
+            times_per_day=request.form.get("times_per_day", "").strip(),
+            notes=request.form.get("notes", "").strip(),
+        )
+        values["times"] = [request.form.get(f"time_{slot}", "").strip() for slot in range(1, 7)]
+
+        errors = []
+        if not values["name"]:
+            errors.append("Enter the medication name.")
+        if not values["dosage"]:
+            errors.append("Enter the strength, for example 500 mg.")
+        if values["form"] not in MEDICATION_FORMS:
+            errors.append("Choose a medication form.")
+
+        stock_current = parse_amount(values["stock_current"])
+        if stock_current is None or stock_current < 0:
+            errors.append("Enter a valid current stock amount (zero or more).")
+
+        dose_quantity = parse_amount(values["dose_quantity"])
+        if dose_quantity is None or dose_quantity <= 0:
+            errors.append("Enter a dose amount greater than zero.")
+
+        try:
+            times_per_day = int(values["times_per_day"])
+            if not 1 <= times_per_day <= 6:
+                raise ValueError
+        except ValueError:
+            times_per_day = 0
+            errors.append("Choose between 1 and 6 doses per day.")
+
+        active_times = values["times"][:times_per_day] if times_per_day else []
+        if times_per_day and any(not time for time in active_times):
+            errors.append("Enter a time for each daily dose.")
+        if times_per_day and any(values["times"][times_per_day:]):
+            errors.append("Only enter as many dose times as the number selected per day.")
+        parsed_times = []
+        for time in active_times:
+            if not time:
+                continue
+            try:
+                parsed_times.append(datetime.strptime(time, "%H:%M").strftime("%H:%M"))
+            except ValueError:
+                errors.append("Enter each dose time in hours and minutes.")
+                break
+        if len(set(parsed_times)) != len(parsed_times):
+            errors.append("Each daily dose needs a different time.")
+
+        if errors:
+            return render_template("add-medication.html", values=values, errors=errors)
+
+        medication_id = db.execute(
+            """INSERT INTO medications
+               (user_id, name, dosage, form, stock_current, stock_min, notes, active)
+               VALUES (?, ?, ?, ?, ?, 7, ?, 1)""",
+            session["user_id"],
+            values["name"],
+            values["dosage"],
+            values["form"],
+            float(stock_current),
+            values["notes"] or None,
+        )
+
+        for time in parsed_times:
+            db.execute(
+                """INSERT INTO schedules (medication_id, time, weekdays, quantity, start_date)
+                   VALUES (?, ?, '0,1,2,3,4,5,6', ?, ?)""",
+                medication_id,
+                time,
+                float(dose_quantity),
+                date.today().isoformat(),
+            )
+
+        flash(f"{values['name']} has been added to your medications.", "success")
+        return redirect("/")
+
+    return render_template("add-medication.html", values=values, errors=[])
+
+
+@app.route("/medications/<int:medication_id>/refill", methods=["GET", "POST"])
+@login_required
+def refill_medication(medication_id):
+    rows = db.execute(
+        """SELECT id, name, form, stock_current
+           FROM medications WHERE id = ? AND user_id = ? AND active = 1""",
+        medication_id,
+        session["user_id"],
+    )
+    if not rows:
+        abort(404)
+    medication = rows[0]
+    current_stock = float(medication["stock_current"])
+    medication["stock_current_label"] = f"{current_stock:g}"
+    stock_unit = medication["form"] or "unit"
+    plural_unit = stock_unit if stock_unit.endswith("s") else f"{stock_unit}s"
+    medication["stock_unit_label"] = stock_unit if current_stock == 1 else plural_unit
+
+    if request.method == "POST":
+        amount_text = request.form.get("amount", "").strip()
+        amount = parse_amount(amount_text)
+        if amount is None or amount <= 0:
+            return render_template(
+                "refill-medication.html",
+                medication=medication,
+                amount=amount_text,
+                errors=["Enter an amount greater than zero."],
+            )
+
+        db.execute(
+            "UPDATE medications SET stock_current = stock_current + ? WHERE id = ? AND user_id = ?",
+            float(amount),
+            medication_id,
+            session["user_id"],
+        )
+        flash(f"Added {amount:g} more {medication['name']} to your stock.", "success")
+        return redirect("/")
+
+    return render_template("refill-medication.html", medication=medication, amount="", errors=[])
