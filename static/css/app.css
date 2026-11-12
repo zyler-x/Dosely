@@ -1,0 +1,43 @@
+/* Larger Flatpickr controls keep the AM/PM picker easier to use by touch. */
+.flatpickr-time {
+  height: 3.5rem !important;
+  max-height: none !important;
+}
+
+.flatpickr-time input,
+.flatpickr-time .flatpickr-am-pm,
+.flatpickr-time .numInputWrapper {
+  height: 3.25rem !important;
+  font-size: 1.25rem !important;
+}
+
+.flatpickr-time .flatpickr-am-pm {
+  line-height: 3.25rem !important;
+}
+
+.medication-progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 1.25rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 9999px;
+  background-color: #e2e8f0;
+}
+
+.medication-progress::-webkit-progress-bar {
+  border-radius: 9999px;
+  background-color: #e2e8f0;
+}
+
+.medication-progress::-webkit-progress-value {
+  border-radius: 9999px;
+  background-color: #075985;
+  transition: width 500ms ease;
+}
+
+.medication-progress::-moz-progress-bar {
+  border-radius: 9999px;
+  background-color: #075985;
+}

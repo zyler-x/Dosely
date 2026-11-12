@@ -1,3 +1,5 @@
+"""Dosely — medication tracker (Flask application)."""
+
 import os
 
 from cs50 import SQL

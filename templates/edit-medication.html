@@ -3,26 +3,12 @@
 {% block page_styles %}
 <!-- Flatpickr's time-only picker is configured for AM/PM and five-minute increments; see https://flatpickr.js.org/examples/ and https://flatpickr.js.org/options/. -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css" />
-<style>
-  .flatpickr-time {
-    height: 3.5rem !important;
-    max-height: none !important;
-  }
-  .flatpickr-time input,
-  .flatpickr-time .flatpickr-am-pm,
-  .flatpickr-time .numInputWrapper {
-    height: 3.25rem !important;
-    font-size: 1.25rem !important;
-  }
-  .flatpickr-time .flatpickr-am-pm {
-    line-height: 3.25rem !important;
-  }
-</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
 {% endblock page_styles %}
 {% block main %}
 
 <!-- Edit form reuses the Flowbite input, select, and button patterns documented at https://flowbite.com/docs/forms/input-field/ , https://flowbite.com/docs/forms/select/ , and https://flowbite.com/docs/components/buttons/ , adapted to the existing medication and schedule schema. -->
-<section class="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8" aria-labelledby="edit-medication-title">
+<section class="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8" aria-labelledby="edit-medication-title">
   <a href="{{ url_for('index') }}" class="mb-5 inline-flex min-h-12 items-center rounded-lg px-3 text-base font-semibold text-sky-900 underline decoration-2 underline-offset-4 hover:text-sky-700 focus:outline-none focus:ring-4 focus:ring-sky-700/25">Back to medications</a>
 
   <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
@@ -93,5 +79,5 @@
 {% endblock %}
 {% block page_scripts %}
 <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
-<script src="{{ url_for('static', filename='js/dose-schedule.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
 {% endblock page_scripts %}

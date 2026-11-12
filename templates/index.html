@@ -1,4 +1,7 @@
-{% extends "layout.html" %} {% block title %}Today's medication plan{% endblock %} {% block main %}
+{% extends "layout.html" %}
+{% block title %} Today {% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />{% endblock page_styles %}
+{% block main %}
 
 <!-- Original dashboard concept created for Dosely and shaped around its medications, schedules, and intake records; no external dashboard template was copied.
      Accessibility decisions were informed by W3C WCAG 2.2 SC 2.5.5 Target Size (Enhanced) (https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html) 
@@ -61,16 +64,7 @@
       </div>
       <p class="text-3xl font-bold tabular-nums text-sky-950" aria-hidden="true">{{ progress }}%</p>
     </div>
-    <div
-      class="h-5 overflow-hidden rounded-full bg-slate-200"
-      role="progressbar"
-      aria-label="Today's medication taken"
-      aria-valuemin="0"
-      aria-valuemax="100"
-      aria-valuenow="{{ progress }}"
-      aria-valuetext="{{ progress }} percent of scheduled doses completed">
-      <div class="h-full rounded-full bg-sky-800 transition-all duration-500" style="width: {{ progress }}%"></div>
-    </div>
+    <progress class="medication-progress" max="100" value="{{ progress }}" aria-label="Today's medication doses completed" aria-valuetext="{{ progress }} percent of scheduled doses completed">{{ progress }}%</progress>
     <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-base font-medium text-slate-700">
       <p><span class="font-bold text-slate-950">Taken:</span> {{ taken_quantity_label }}</p>
       <p><span class="font-bold text-slate-950">Still to take:</span> {{ remaining_quantity_label }}</p>

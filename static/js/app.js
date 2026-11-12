@@ -1,3 +1,6 @@
+// Original Dosely code for managing repeatable medication schedule rows; adapted to
+// the data attributes in templates/partials/schedule-rows.html.
+// The time-picker setup uses Flatpickr's documented options: https://flatpickr.js.org/options/.
 document.addEventListener("DOMContentLoaded", () => {
   const form = document.querySelector("form[data-dose-schedule-form]");
   const rowsContainer = document.querySelector("[data-schedule-rows]");
