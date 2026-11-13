@@ -57,6 +57,51 @@ def after_request(response):
         response.headers["Pragma"] = "no-cache"
     return response
 
+
+# Dosely error handling, adapted to Flask's 400, 404, 500, and CSRF errors.
+def render_error_page(status_code):
+    error_content = {
+        400: (
+            "We couldn't process that request",
+            "Some information may be missing or no longer valid. Go back and try again.",
+        ),
+        404: (
+            "Page not found",
+            "The page may have moved, or the address may be incorrect.",
+        ),
+        500: (
+            "Something went wrong",
+            "Dosely couldn't complete your request. Please try again in a moment.",
+        ),
+    }
+    title, message = error_content[status_code]
+    return render_template(
+        "error.html",
+        status_code=status_code,
+        error_title=title,
+        error_message=message,
+    ), status_code
+
+
+@app.errorhandler(400)
+def bad_request(error):
+    return render_error_page(400)
+
+
+@app.errorhandler(CSRFError)
+def csrf_error(error):
+    return render_error_page(400)
+
+
+@app.errorhandler(404)
+def page_not_found(error):
+    return render_error_page(404)
+
+
+@app.errorhandler(500)
+def internal_server_error(error):
+    return render_error_page(500)
+
 @app.route("/")
 @login_required
 def index():
