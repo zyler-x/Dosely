@@ -1,0 +1,43 @@
+<!-- Dosely intake controls, extracted as a partial so Fetch can replace one dose without refreshing the dashboard. -->
+<article id="intake-{{ intake.id }}" data-intake-card data-status="{{ intake.status }}" data-quantity="{{ intake.quantity }}" data-medication-name="{{ medication.name }}" data-time-label="{{ intake.time_label }}">
+  <div class="mt-3 flex justify-end">
+    {% if intake.status == 'taken' %}
+    <span class="rounded-full bg-emerald-100 px-3 py-1 text-base font-bold text-emerald-950">Taken</span>
+    {% elif intake.status == 'skipped' %}
+    <span class="rounded-full bg-amber-100 px-3 py-1 text-base font-bold text-amber-950">Skipped</span>
+    {% else %}
+    <span class="rounded-full bg-slate-100 px-3 py-1 text-base font-bold text-slate-800">Due</span>
+    {% endif %}
+  </div>
+  <form
+    action="{{ url_for('update_intake_status', intake_id=intake.id) }}"
+    method="post"
+    data-intake-form
+    class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3"
+    aria-label="Update {{ medication.name }} dose at {{ intake.time_label }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <button
+      class="min-h-12 rounded-xl border-2 px-3 text-base font-bold transition focus:outline-none focus:ring-4 focus:ring-emerald-700/25 {% if intake.status == 'taken' %}border-emerald-800 bg-emerald-800 text-white{% else %}border-emerald-800 bg-white text-emerald-950 hover:bg-emerald-50{% endif %}"
+      type="submit"
+      name="status"
+      value="taken"
+      aria-pressed="{{ 'true' if intake.status == 'taken' else 'false' }}">
+      Taken
+    </button>
+    <button
+      class="min-h-12 rounded-xl border-2 px-3 text-base font-bold transition focus:outline-none focus:ring-4 focus:ring-amber-700/25 {% if intake.status == 'skipped' %}border-amber-800 bg-amber-800 text-white{% else %}border-amber-800 bg-white text-amber-950 hover:bg-amber-50{% endif %}"
+      type="submit"
+      name="status"
+      value="skipped"
+      aria-pressed="{{ 'true' if intake.status == 'skipped' else 'false' }}">
+      Skipped
+    </button>
+    <button
+      class="min-h-12 rounded-xl border-2 border-slate-500 bg-white px-3 text-base font-bold text-slate-800 transition hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-slate-500/25 disabled:cursor-not-allowed disabled:opacity-50"
+      type="submit"
+      name="status"
+      value="pending">
+      Undo
+    </button>
+  </form>
+</article>

@@ -1,9 +1,11 @@
-import requests
-
-from decimal import Decimal, InvalidOperation
+import sqlite3
 from datetime import datetime
-from flask import redirect, render_template, session
+from decimal import Decimal, InvalidOperation
 from functools import wraps
+
+from flask import redirect, render_template, session
+
+from init_db import DB
 
 def apology(message, code=400):
     """Render message as an apology to user."""
@@ -116,3 +118,80 @@ def parse_schedule_form(form):
                 break
 
     return display_rows, parsed_rows, errors
+
+# Dosely intake logic, extracted from app.py and adapted to use one
+# SQLite transaction for the intake status and medication stock update.
+def set_intake_status(intake_id, user_id, requested_status):
+    """Change an intake's status and adjust stock.
+
+    Raises LookupError (not found / not yours) or ValueError (rule broken).
+    Returns the medication name.
+    """
+    with sqlite3.connect(str(DB)) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("BEGIN IMMEDIATE")
+        intake = connection.execute(
+            """SELECT i.status, i.quantity, i.scheduled_at,
+                      m.id AS medication_id, m.name
+               FROM intakes AS i
+               JOIN schedules AS s ON s.id = i.schedule_id
+               JOIN medications AS m ON m.id = s.medication_id
+               WHERE i.id = ? AND m.user_id = ? AND m.active = 1""",
+            (intake_id, user_id),
+        ).fetchone()
+        if intake is None:
+            raise LookupError
+
+        previous_status = intake["status"]
+        if requested_status == previous_status:
+            return intake["name"]
+
+        now = datetime.now()
+        if intake["scheduled_at"][:10] != now.date().isoformat():
+            raise ValueError("Only today's doses can be changed.")
+
+        quantity = float(intake["quantity"])
+        logged_at = now.isoformat(timespec="minutes") if requested_status != "pending" else None
+        changed = connection.execute(
+            "UPDATE intakes SET status = ?, logged_at = ? WHERE id = ? AND status = ?",
+            (requested_status, logged_at, intake_id, previous_status),
+        )
+        if changed.rowcount == 0:
+            raise ValueError("This dose was just updated. Please refresh.")
+
+        if previous_status == "taken":
+            connection.execute(
+                "UPDATE medications SET stock_current = stock_current + ? WHERE id = ? AND user_id = ?",
+                (quantity, intake["medication_id"], user_id),
+            )
+        elif requested_status == "taken":
+            connection.execute(
+                "UPDATE medications SET stock_current = MAX(0, stock_current - ?) WHERE id = ? AND user_id = ?",
+                (quantity, intake["medication_id"], user_id),
+            )
+
+        return intake["name"]
+
+
+# Dosely card data was adapted from the dashboard query so fetch updates
+# render the same labels and schedule time as the full page.
+def get_intake_view(db, intake_id, user_id):
+    rows = db.execute(
+        """SELECT i.id, i.status, i.quantity, i.scheduled_at,
+                  s.time, m.name, m.form
+           FROM intakes AS i
+           JOIN schedules AS s ON s.id = i.schedule_id
+           JOIN medications AS m ON m.id = s.medication_id
+           WHERE i.id = ? AND m.user_id = ? AND m.active = 1""",
+        intake_id,
+        user_id,
+    )
+    if not rows:
+        raise LookupError
+
+    intake = rows[0]
+    quantity = float(intake["quantity"])
+    intake["quantity_label"] = str(int(quantity)) if quantity.is_integer() else f"{quantity:g}"
+    intake["time_label"] = format_time_12h(intake["time"])
+    medication = {"name": intake["name"], "form": intake["form"]}
+    return intake, medication

@@ -20,12 +20,13 @@
     </div>
   </div>
 
-  {% if low_stock %}
   <aside
+    id="low-stock-alert"
     class="mb-6 rounded-2xl border-2 border-amber-500 bg-amber-50 p-5 shadow-sm sm:p-6"
     role="alert"
     aria-live="assertive"
-    aria-labelledby="stock-alert-title">
+    aria-labelledby="stock-alert-title"
+    {% if not low_stock %}hidden{% endif %}>
     <div class="flex items-start gap-4">
       <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-200 text-amber-950" aria-hidden="true">
         <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none">
@@ -40,15 +41,15 @@
       <div>
         <h2 id="stock-alert-title" class="text-xl font-bold text-amber-950 sm:text-2xl">Medication running low</h2>
         <p class="mt-1 text-base leading-7 text-amber-950">These medications have fewer than 7 days of doses left:</p>
-        <ul class="mt-2 space-y-1 text-lg font-semibold text-amber-950">
+        <ul id="low-stock-list" class="mt-2 space-y-1 text-lg font-semibold text-amber-950">
           {% for medication in low_stock %}
-          <li>{{ medication.name }} <span class="font-normal">— {{ medication.days_left_label }}</span></li>
+          <li data-medication-id="{{ medication.id }}" data-medication-name="{{ medication.name }}">{{ medication.name }} <span class="font-normal">— {{ medication.days_left_label }}</span></li>
           {% endfor %}
         </ul>
       </div>
     </div>
   </aside>
-  {% endif %} {% with messages = get_flashed_messages(with_categories=true) %} {% if messages %}
+  {% with messages = get_flashed_messages(with_categories=true) %} {% if messages %}
   <div class="mb-6 space-y-3" role="status" aria-live="polite" aria-atomic="true">
     {% for category, message in messages %}
     <p class="rounded-xl border border-emerald-300 bg-emerald-50 px-5 py-4 text-lg font-semibold text-emerald-950">{{ message }}</p>
@@ -56,19 +57,21 @@
   </div>
   {% endif %} {% endwith %}
 
-  <section class="mb-8 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="progress-title">
+  <p id="intake-feedback" class="mb-6 rounded-xl border border-sky-300 bg-sky-50 px-5 py-4 text-lg font-semibold text-sky-950" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+
+  <section class="mb-8 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="progress-title" data-progress-summary data-total="{{ total_quantity_label }}" data-taken="{{ taken_quantity_label }}" data-skipped="{{ skipped_quantity_label }}" data-remaining="{{ remaining_quantity_label }}">
     <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h2 id="progress-title" class="text-xl font-bold text-slate-950 sm:text-2xl">Today's progress</h2>
-        <p class="mt-1 text-base leading-7 text-slate-700">{{ completed_quantity_label }} of {{ total_quantity_label }} scheduled units completed</p>
+        <p class="mt-1 text-base leading-7 text-slate-700" data-progress-description>{{ completed_quantity_label }} of {{ total_quantity_label }} scheduled units completed</p>
       </div>
-      <p class="text-3xl font-bold tabular-nums text-sky-950" aria-hidden="true">{{ progress }}%</p>
+      <p class="text-3xl font-bold tabular-nums text-sky-950" data-progress-percent aria-hidden="true">{{ progress }}%</p>
     </div>
     <progress class="medication-progress" max="100" value="{{ progress }}" aria-label="Today's medication doses completed" aria-valuetext="{{ progress }} percent of scheduled doses completed">{{ progress }}%</progress>
     <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-base font-medium text-slate-700">
-      <p><span class="font-bold text-slate-950">Taken:</span> {{ taken_quantity_label }}</p>
-      <p><span class="font-bold text-slate-950">Still to take:</span> {{ remaining_quantity_label }}</p>
-      <p><span class="font-bold text-slate-950">Skipped:</span> {{ skipped_quantity_label }}</p>
+      <p><span class="font-bold text-slate-950">Taken:</span> <span data-progress-taken>{{ taken_quantity_label }}</span></p>
+      <p><span class="font-bold text-slate-950">Still to take:</span> <span data-progress-remaining>{{ remaining_quantity_label }}</span></p>
+      <p><span class="font-bold text-slate-950">Skipped:</span> <span data-progress-skipped>{{ skipped_quantity_label }}</span></p>
     </div>
   </section>
 
@@ -86,7 +89,7 @@
   {% if medications %}
   <div class="flex flex-col gap-5">
     {% for medication in medications %}
-    <article class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+    <article class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm" data-medication-card data-medication-id="{{ medication.id }}" data-medication-name="{{ medication.name }}" data-stock-current="{{ medication.stock_current }}" data-daily-quantity="{{ medication.daily_quantity }}" data-stock-unit-singular="{{ medication.unit_label }}" data-stock-unit-plural="{{ medication.unit_plural_label }}">
       <div class="border-b border-slate-200 p-5 sm:p-6">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="flex min-w-0 items-start gap-4">
@@ -105,10 +108,10 @@
               <p class="mt-1 text-lg text-slate-700">{{ medication.dosage }}{% if medication.form %} · {{ medication.form|capitalize }}{% endif %}</p>
             </div>
           </div>
-          <div class="rounded-xl px-4 py-3 text-right {% if medication.low_stock %}bg-amber-100 text-amber-950{% else %}bg-slate-100 text-slate-800{% endif %}">
+          <div data-supply-panel class="rounded-xl px-4 py-3 text-right {% if medication.low_stock %}bg-amber-100 text-amber-950{% else %}bg-slate-100 text-slate-800{% endif %}">
             <p class="text-sm font-semibold uppercase tracking-wide">Supply</p>
-            <p class="mt-0.5 text-lg font-bold">{{ medication.days_left_label }}</p>
-            <p class="text-base">{{ medication.stock_label }} {{ medication.stock_unit_label }} left</p>
+            <p class="mt-0.5 text-lg font-bold" data-supply-days>{{ medication.days_left_label }}</p>
+            <p class="text-base"><span data-supply-count>{{ medication.stock_label }}</span> <span data-supply-unit>{{ medication.stock_unit_label }}</span> left</p>
           </div>
         </div>
       </div>
@@ -128,44 +131,8 @@
                     medication.dosage %} · {{ medication.dosage }}{% endif %}
                   </p>
                 </div>
-                {% if intake.status == 'taken' %}
-                <span class="rounded-full bg-emerald-100 px-3 py-1 text-base font-bold text-emerald-950">Taken</span>
-                {% elif intake.status == 'skipped' %}
-                <span class="rounded-full bg-amber-100 px-3 py-1 text-base font-bold text-amber-950">Skipped</span>
-                {% else %}
-                <span class="rounded-full bg-slate-100 px-3 py-1 text-base font-bold text-slate-800">Due</span>
-                {% endif %}
               </div>
-              <form
-                action="{{ url_for('update_intake_status', intake_id=intake.id) }}"
-                method="post"
-                class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3"
-                aria-label="Update {{ medication.name }} dose at {{ intake.time_label }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-                <button
-                  class="min-h-12 rounded-xl border-2 px-3 text-base font-bold transition focus:outline-none focus:ring-4 focus:ring-emerald-700/25 {% if intake.status == 'taken' %}border-emerald-800 bg-emerald-800 text-white{% else %}border-emerald-800 bg-white text-emerald-950 hover:bg-emerald-50{% endif %}"
-                  type="submit"
-                  name="status"
-                  value="taken"
-                  aria-pressed="{{ 'true' if intake.status == 'taken' else 'false' }}">
-                  Taken
-                </button>
-                <button
-                  class="min-h-12 rounded-xl border-2 px-3 text-base font-bold transition focus:outline-none focus:ring-4 focus:ring-amber-700/25 {% if intake.status == 'skipped' %}border-amber-800 bg-amber-800 text-white{% else %}border-amber-800 bg-white text-amber-950 hover:bg-amber-50{% endif %}"
-                  type="submit"
-                  name="status"
-                  value="skipped"
-                  aria-pressed="{{ 'true' if intake.status == 'skipped' else 'false' }}">
-                  Skipped
-                </button>
-                <button
-                  class="min-h-12 rounded-xl border-2 border-slate-500 bg-white px-3 text-base font-bold text-slate-800 transition hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-slate-500/25 disabled:cursor-not-allowed disabled:opacity-50"
-                  type="submit"
-                  name="status"
-                  value="pending">
-                  Undo
-                </button>
-              </form>
+              {% include "_intake_card.html" %}
             </li>
             {% endfor %}
           </ul>
@@ -213,3 +180,8 @@
 </section>
 
 {% endblock %}
+
+{% block page_scripts %}
+<!-- Original Dosely fetch interaction; uses the browser Fetch API to replace an intake card without reloading. See https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API. -->
+<script src="{{ url_for('static', filename='js/today.js') }}"></script>
+{% endblock page_scripts %}

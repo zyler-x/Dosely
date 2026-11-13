@@ -10,7 +10,14 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 from init_db import init_db, DB
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from helpers import format_time_12h, login_required, parse_amount, parse_schedule_form
+from helpers import (
+    format_time_12h,
+    get_intake_view,
+    login_required,
+    parse_amount,
+    parse_schedule_form,
+    set_intake_status,
+)
 
 # Configure application
 app = Flask(__name__)
@@ -137,6 +144,7 @@ def index():
         daily_quantity = 0.0
         for schedule, weekdays in schedules_by_medication[medication["id"]]:
             daily_quantity += float(schedule["quantity"]) * len(weekdays) / 7
+        medication["daily_quantity"] = daily_quantity
 
         medication["days_left"] = None
         medication["days_left_label"] = "Not calculated"
@@ -185,56 +193,37 @@ def index():
 @app.route("/intakes/<int:intake_id>/status", methods=["POST"])
 @login_required
 def update_intake_status(intake_id):
+    # Dosely supports both regular form submissions and partial HTML responses
+    # for the dashboard's Fetch API interaction.
     requested_status = request.form.get("status")
     if requested_status not in {"taken", "skipped", "pending"}:
         abort(400)
 
-    rows = db.execute(
-        """SELECT i.id, i.status, i.quantity, m.id AS medication_id, m.name
-           FROM intakes AS i
-           JOIN schedules AS s ON s.id = i.schedule_id
-           JOIN medications AS m ON m.id = s.medication_id
-           WHERE i.id = ? AND m.user_id = ?""",
-        intake_id,
-        session["user_id"],
-    )
-    if not rows:
+    is_fetch = request.headers.get("X-Requested-With") == "fetch"
+
+    try:
+        name = set_intake_status(intake_id, session["user_id"], requested_status)
+    except LookupError:
         abort(404)
+    except ValueError as error:
+        if is_fetch:
+            return str(error), 400, {"Content-Type": "text/plain; charset=utf-8"}
+        flash(str(error), "danger")
+        return redirect("/")
 
-    intake = rows[0]
-    previous_status = intake["status"]
-    quantity = float(intake["quantity"])
-    medication_id = intake["medication_id"]
+    if is_fetch:
+        try:
+            intake, medication = get_intake_view(db, intake_id, session["user_id"])
+        except LookupError:
+            abort(404)
+        return render_template("_intake_card.html", intake=intake, medication=medication)
 
-    if previous_status == "taken" and requested_status != "taken":
-        db.execute(
-            "UPDATE medications SET stock_current = stock_current + ? WHERE id = ? AND user_id = ?",
-            quantity,
-            medication_id,
-            session["user_id"],
-        )
-    elif previous_status != "taken" and requested_status == "taken":
-        db.execute(
-            "UPDATE medications SET stock_current = MAX(0, stock_current - ?) WHERE id = ? AND user_id = ?",
-            quantity,
-            medication_id,
-            session["user_id"],
-        )
-
-    logged_at = datetime.now().isoformat(timespec="minutes") if requested_status != "pending" else None
-    db.execute(
-        "UPDATE intakes SET status = ?, logged_at = ? WHERE id = ?",
-        requested_status,
-        logged_at,
-        intake_id,
-    )
-
-    message = {
-        "taken": f"{intake['name']} marked as taken.",
-        "skipped": f"{intake['name']} marked as skipped.",
-        "pending": f"{intake['name']} dose was undone.",
-    }[requested_status]
-    flash(message, "success")
+    messages = {
+        "taken": f"{name} marked as taken.",
+        "skipped": f"{name} marked as skipped.",
+        "pending": f"{name} dose was undone.",
+    }
+    flash(messages[requested_status], "success")
     return redirect("/")
 
 
