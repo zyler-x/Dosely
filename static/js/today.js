@@ -8,6 +8,7 @@ document.addEventListener("submit", async (event) => {
   const card = form.closest("[data-intake-card]");
   const cardId = card.id;
   const previousStatus = card.dataset.status;
+  const previousOverdue = card.dataset.isOverdue === "true";
   const quantity = Number(card.dataset.quantity);
   const body = new FormData(form);
   if (event.submitter?.name) body.append(event.submitter.name, event.submitter.value);
@@ -35,7 +36,7 @@ document.addEventListener("submit", async (event) => {
     const newCard = document.getElementById(cardId);
     (newCard.querySelector('[aria-pressed="true"]') ?? newCard.querySelector("button")).focus();
     updateProgress(previousStatus, newCard.dataset.status, quantity);
-    updateSupply(newCard, previousStatus, quantity);
+    updateOverdueCount(previousOverdue, newCard.dataset.isOverdue === "true");
     showFeedback(newCard);
   } catch (error) {
     buttons.forEach((button) => (button.disabled = false));
@@ -65,7 +66,7 @@ function updateProgress(previousStatus, nextStatus, quantity) {
   const progress = summary.querySelector("progress");
   progress.value = percent;
   progress.setAttribute("aria-valuetext", `${percent} percent of scheduled doses completed`);
-  summary.querySelector("[data-progress-description]").textContent = `${formatAmount(completed)} of ${formatAmount(total)} scheduled units completed`;
+  summary.querySelector("[data-progress-description]").textContent = `${formatAmount(completed)} of ${formatAmount(total)} scheduled units logged`;
 }
 
 function formatAmount(amount) {
@@ -85,47 +86,12 @@ function showFeedback(card) {
   feedback.hidden = false;
 }
 
-function updateSupply(intakeCard, previousStatus, quantity) {
-  const medicationCard = intakeCard.closest("[data-medication-card]");
-  if (!medicationCard) return;
+function updateOverdueCount(previousOverdue, nextOverdue) {
+  const summary = document.getElementById("overdue-summary");
+  if (!summary || previousOverdue === nextOverdue) return;
 
-  const stockChange = (previousStatus === "taken" ? quantity : 0) - (intakeCard.dataset.status === "taken" ? quantity : 0);
-  const stock = Math.max(0, Number(medicationCard.dataset.stockCurrent) + stockChange);
-  const dailyQuantity = Number(medicationCard.dataset.dailyQuantity);
-  medicationCard.dataset.stockCurrent = String(stock);
-  medicationCard.querySelector("[data-supply-count]").textContent = formatAmount(stock);
-  medicationCard.querySelector("[data-supply-unit]").textContent =
-    stock === 1 ? medicationCard.dataset.stockUnitSingular : medicationCard.dataset.stockUnitPlural;
-
-  const daysLabel = dailyQuantity > 0 ? `${formatAmount(Math.round((stock / dailyQuantity) * 10) / 10)} days left` : "Not calculated";
-  medicationCard.querySelector("[data-supply-days]").textContent = daysLabel;
-
-  const daysLeft = dailyQuantity > 0 ? stock / dailyQuantity : null;
-  const lowStock = daysLeft !== null && daysLeft < 7;
-  const supplyPanel = medicationCard.querySelector("[data-supply-panel]");
-  supplyPanel.classList.toggle("bg-amber-100", lowStock);
-  supplyPanel.classList.toggle("text-amber-950", lowStock);
-  supplyPanel.classList.toggle("bg-slate-100", !lowStock);
-  supplyPanel.classList.toggle("text-slate-800", !lowStock);
-  updateLowStockAlert(medicationCard, daysLeft);
-}
-
-function updateLowStockAlert(medicationCard, daysLeft) {
-  const alert = document.getElementById("low-stock-alert");
-  const list = document.getElementById("low-stock-list");
-  if (!alert || !list) return;
-
-  const medicationId = medicationCard.dataset.medicationId;
-  const currentItem = Array.from(list.children).find((item) => item.dataset.medicationId === medicationId);
-  if (daysLeft !== null && daysLeft < 7) {
-    const item = currentItem || document.createElement("li");
-    item.dataset.medicationId = medicationId;
-    item.dataset.medicationName = medicationCard.dataset.medicationName;
-    item.textContent = `${medicationCard.dataset.medicationName} — ${formatAmount(Math.round(daysLeft * 10) / 10)} days left`;
-    if (!currentItem) list.append(item);
-  } else if (currentItem) {
-    currentItem.remove();
-  }
-
-  alert.hidden = list.children.length === 0;
+  const count = Math.max(0, Number(summary.dataset.overdueCount) + Number(nextOverdue) - Number(previousOverdue));
+  summary.dataset.overdueCount = String(count);
+  summary.querySelector("[data-overdue-number]").textContent = String(count);
+  summary.hidden = count === 0;
 }

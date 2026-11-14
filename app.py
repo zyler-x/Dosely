@@ -13,6 +13,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from helpers import (
     build_adherence_report,
     format_time_12h,
+    format_time_band,
     get_intake_view,
     login_required,
     parse_amount,
@@ -119,13 +120,13 @@ def internal_server_error(error):
 @app.route("/")
 @login_required
 def index():
-    """Show today's medication plan and remaining supplies."""
+    """Show today's scheduled doses and progress."""
     user_id = session["user_id"]
     today = date.today()
     today_text = today.isoformat()
 
     medications = db.execute(
-        """SELECT id, name, dosage, form, stock_current, stock_min, notes
+        """SELECT id, name, dosage, form, notes
            FROM medications
            WHERE user_id = ? AND active = 1
            ORDER BY name COLLATE NOCASE""",
@@ -143,15 +144,11 @@ def index():
         today_text,
     )
 
-    schedules_by_medication = {medication["id"]: [] for medication in medications}
     for schedule in schedules:
         try:
             weekdays = {int(day.strip()) for day in schedule["weekdays"].split(",") if day.strip()}
         except (AttributeError, ValueError):
             weekdays = set()
-
-        if schedule["medication_id"] in schedules_by_medication:
-            schedules_by_medication[schedule["medication_id"]].append((schedule, weekdays))
 
         if today.weekday() in weekdays:
             scheduled_at = f"{today_text}T{schedule['time']}"
@@ -198,38 +195,36 @@ def index():
         elif intake["status"] == "skipped":
             skipped_quantity += quantity
 
-    low_stock = []
     for medication in medications:
-        daily_quantity = 0.0
-        for schedule, weekdays in schedules_by_medication[medication["id"]]:
-            daily_quantity += float(schedule["quantity"]) * len(weekdays) / 7
-        medication["daily_quantity"] = daily_quantity
-
-        medication["days_left"] = None
-        medication["days_left_label"] = "Not calculated"
-        medication["low_stock"] = False
-        if daily_quantity > 0:
-            days_left = max(0.0, float(medication["stock_current"])) / daily_quantity
-            medication["days_left"] = days_left
-            rounded_days = round(days_left, 1)
-            medication["days_left_label"] = f"{rounded_days:g} days left"
-            medication["low_stock"] = days_left < 7
-            if medication["low_stock"]:
-                low_stock.append(medication)
-
         medication["intakes"] = intakes_by_medication[medication["id"]]
-        medication["stock_label"] = f"{float(medication['stock_current']):g}"
         medication["unit_label"] = medication["form"] or "dose"
         medication["unit_plural_label"] = (
             medication["unit_label"]
             if medication["unit_label"].endswith("s")
             else f"{medication['unit_label']}s"
         )
-        medication["stock_unit_label"] = (
-            medication["unit_label"]
-            if float(medication["stock_current"]) == 1
-            else medication["unit_plural_label"]
-        )
+
+    # Original Dosely dose cards, adapted to combine each scheduled intake with
+    # its medication details, right-side care note, and local time band.
+    today_doses = []
+    now = datetime.now()
+    for medication in medications:
+        for intake in medication["intakes"]:
+            scheduled_datetime = datetime.strptime(
+                f"{today_text}T{intake['time'][:5]}",
+                "%Y-%m-%dT%H:%M",
+            )
+            intake["medication_name"] = medication["name"]
+            intake["dosage"] = medication["dosage"]
+            intake["form"] = medication["form"]
+            intake["care_note"] = medication["notes"] or "No care note added."
+            intake["unit_label"] = medication["unit_label"]
+            intake["unit_plural_label"] = medication["unit_plural_label"]
+            intake["time_band_label"] = format_time_band(intake["time"])
+            intake["is_overdue"] = intake["status"] == "pending" and scheduled_datetime < now
+            today_doses.append(intake)
+    today_doses.sort(key=lambda intake: (intake["time"], intake["medication_name"].casefold()))
+    overdue_count = sum(1 for intake in today_doses if intake["is_overdue"])
 
     remaining_quantity = max(0.0, total_quantity - taken_quantity - skipped_quantity)
     completed_quantity = taken_quantity + skipped_quantity
@@ -238,7 +233,8 @@ def index():
     return render_template(
         "index.html",
         medications=medications,
-        low_stock=low_stock,
+        today_doses=today_doses,
+        overdue_count=overdue_count,
         today_label=f"{today.strftime('%A, %B')} {today.day}, {today.year}",
         total_quantity_label=f"{total_quantity:g}",
         completed_quantity_label=f"{completed_quantity:g}",
@@ -293,6 +289,98 @@ def report():
         to_date=end_date.isoformat(),
         today_date=today.isoformat(),
         date_errors=date_errors,
+    )
+
+
+# Dosely medication management page, adapted from the medication and
+# schedule data already used on Today; it keeps supply and editing actions together.
+@app.route("/medications")
+@login_required
+def medications():
+    user_id = session["user_id"]
+    today_text = date.today().isoformat()
+    medications = db.execute(
+        """SELECT id, name, dosage, form, stock_current, stock_min, notes
+           FROM medications
+           WHERE user_id = ? AND active = 1
+           ORDER BY name COLLATE NOCASE""",
+        user_id,
+    )
+    medication_by_id = {medication["id"]: medication for medication in medications}
+    for medication in medications:
+        medication["schedules"] = []
+        medication["daily_quantity"] = 0.0
+        medication["stock_label"] = f"{float(medication['stock_current']):g}"
+        medication["unit_label"] = medication["form"] or "dose"
+        medication["unit_plural_label"] = (
+            medication["unit_label"]
+            if medication["unit_label"].endswith("s")
+            else f"{medication['unit_label']}s"
+        )
+        medication["stock_unit_label"] = (
+            medication["unit_label"]
+            if float(medication["stock_current"]) == 1
+            else medication["unit_plural_label"]
+        )
+
+    schedule_rows = db.execute(
+        """SELECT s.id, s.medication_id, s.time, s.weekdays, s.quantity
+           FROM schedules AS s
+           JOIN medications AS m ON m.id = s.medication_id
+           WHERE m.user_id = ? AND m.active = 1
+             AND s.start_date <= ? AND (s.end_date IS NULL OR s.end_date >= ?)
+           ORDER BY s.time""",
+        user_id,
+        today_text,
+        today_text,
+    )
+    weekday_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    for schedule in schedule_rows:
+        medication = medication_by_id.get(schedule["medication_id"])
+        if medication is None:
+            continue
+        try:
+            days = sorted({
+                int(value.strip())
+                for value in (schedule["weekdays"] or "").split(",")
+                if value.strip().isdigit() and 0 <= int(value.strip()) <= 6
+            })
+        except (AttributeError, ValueError):
+            days = []
+        quantity = float(schedule["quantity"])
+        schedule["time_label"] = format_time_12h(schedule["time"])
+        schedule["quantity_label"] = f"{quantity:g}"
+        schedule["unit_label"] = medication["unit_label"] if quantity == 1 else medication["unit_plural_label"]
+        schedule["days_label"] = ", ".join(weekday_names[day] for day in days) or "No days selected"
+        medication["schedules"].append(schedule)
+        medication["daily_quantity"] += quantity * len(days) / 7
+
+    low_stock = []
+    for medication in medications:
+        daily_quantity = medication["daily_quantity"]
+        medication["days_left"] = (
+            max(0.0, float(medication["stock_current"])) / daily_quantity
+            if daily_quantity > 0
+            else None
+        )
+        medication["daily_quantity_label"] = (
+            f"{daily_quantity:g} {medication['unit_label'] if daily_quantity == 1 else medication['unit_plural_label']}"
+            if daily_quantity > 0
+            else "Not calculated"
+        )
+        medication["days_left_label"] = (
+            f"{round(medication['days_left'], 1):g} days"
+            if medication["days_left"] is not None
+            else "Not calculated"
+        )
+        medication["low_stock"] = medication["days_left"] is not None and medication["days_left"] < 7
+        if medication["low_stock"]:
+            low_stock.append(medication)
+
+    return render_template(
+        "medications.html",
+        medications=medications,
+        low_stock=low_stock,
     )
 
 
@@ -467,7 +555,7 @@ def add_medication():
             )
 
         flash(f"{values['name']} has been added to your medications.", "success")
-        return redirect("/")
+        return redirect(url_for("medications"))
 
     return render_template("add-medication.html", values=values, errors=[])
 
@@ -626,7 +714,7 @@ def edit_medication(medication_id):
                 )
 
         flash(f"{values['name']} has been updated. The new schedule applies today.", "success")
-        return redirect("/")
+        return redirect(url_for("medications"))
 
     return render_template(
         "edit-medication.html",
@@ -672,6 +760,6 @@ def refill_medication(medication_id):
             session["user_id"],
         )
         flash(f"Added {amount:g} more {medication['name']} to your stock.", "success")
-        return redirect("/")
+        return redirect(url_for("medications"))
 
     return render_template("refill-medication.html", medication=medication, amount="", errors=[])

@@ -69,6 +69,18 @@ def format_time_12h(value):
     return datetime.strptime(value[:5], "%H:%M").strftime("%I:%M %p").lstrip("0")
 
 
+# Dosely time bands, adapted to the schedule's local 24-hour database time.
+def format_time_band(value):
+    hour = int(value[:2])
+    if hour < 6:
+        return "Overnight (12:00 AM–5:59 AM)"
+    if hour < 12:
+        return "Morning (6:00 AM–11:59 AM)"
+    if hour < 18:
+        return "Afternoon (12:00 PM–5:59 PM)"
+    return "Evening (6:00 PM–11:59 PM)"
+
+
 def parse_schedule_form(form):
     """Validate repeated dose-time, amount, and weekday controls."""
     submitted_times = form.getlist("schedule_time[]")
@@ -178,7 +190,7 @@ def set_intake_status(intake_id, user_id, requested_status):
 def get_intake_view(db, intake_id, user_id):
     rows = db.execute(
         """SELECT i.id, i.status, i.quantity, i.scheduled_at,
-                  s.time, m.name, m.form
+                  s.time, m.name, m.dosage, m.form, m.notes
            FROM intakes AS i
            JOIN schedules AS s ON s.id = i.schedule_id
            JOIN medications AS m ON m.id = s.medication_id
@@ -193,6 +205,13 @@ def get_intake_view(db, intake_id, user_id):
     quantity = float(intake["quantity"])
     intake["quantity_label"] = str(int(quantity)) if quantity.is_integer() else f"{quantity:g}"
     intake["time_label"] = format_time_12h(intake["time"])
+    intake["medication_name"] = intake["name"]
+    intake["care_note"] = intake["notes"] or "No care note added."
+    intake["unit_label"] = intake["form"] or "dose"
+    intake["unit_plural_label"] = intake["unit_label"] if intake["unit_label"].endswith("s") else f"{intake['unit_label']}s"
+    intake["time_band_label"] = format_time_band(intake["time"])
+    scheduled_datetime = datetime.strptime(str(intake["scheduled_at"])[:16], "%Y-%m-%dT%H:%M")
+    intake["is_overdue"] = intake["status"] == "pending" and scheduled_datetime < datetime.now()
     medication = {"name": intake["name"], "form": intake["form"]}
     return intake, medication
 

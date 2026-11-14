@@ -1,0 +1,116 @@
+{% extends "layout.html" %}
+{% block title %}Medications{% endblock title %}
+{% block main %}
+
+<!-- Dosely medication library, adapted from the current medication schema and the visual reference provided for management cards. -->
+<section class="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8" aria-labelledby="medications-title">
+  <header class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <p class="text-base font-semibold uppercase tracking-wider text-sky-800">Your plan</p>
+      <h1 id="medications-title" class="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Medications</h1>
+      <p class="mt-2 text-lg leading-7 text-slate-700">Keep your list, schedules, and stock up to date.</p>
+    </div>
+    <a href="{{ url_for('add_medication') }}" class="inline-flex min-h-14 w-fit shrink-0 items-center justify-center rounded-xl bg-sky-900 px-6 text-lg font-bold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-800/25">Add medication</a>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="mb-6 space-y-3" role="status" aria-live="polite" aria-atomic="true">
+    {% for category, message in messages %}
+    <p class="rounded-xl border border-emerald-300 bg-emerald-50 px-5 py-4 text-lg font-semibold text-emerald-950">{{ message }}</p>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
+
+  {% if low_stock %}
+  <aside class="mb-6 rounded-2xl border-2 border-amber-500 bg-amber-50 p-5 shadow-sm sm:p-6" role="alert" aria-live="assertive" aria-labelledby="stock-alert-title">
+    <h2 id="stock-alert-title" class="text-xl font-bold text-amber-950 sm:text-2xl">Medication running low</h2>
+    <p class="mt-1 text-base leading-7 text-amber-950">These medications have fewer than 7 days of doses left:</p>
+    <ul class="mt-2 space-y-1 text-lg font-semibold text-amber-950">
+      {% for medication in low_stock %}
+      <li>{{ medication.name }} <span class="font-normal">· {{ medication.days_left_label }}</span></li>
+      {% endfor %}
+    </ul>
+  </aside>
+  {% endif %}
+
+  <div class="mb-4">
+    <h2 class="text-2xl font-bold tracking-tight text-slate-950">Your medications</h2>
+    <p class="mt-1 text-base text-slate-700">{{ medications|length }} active{% if medications|length != 1 %} medications{% else %} medication{% endif %}</p>
+  </div>
+
+  {% if medications %}
+  <div class="space-y-5">
+    {% for medication in medications %}
+    <article class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+      <div class="p-5 sm:p-6">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="break-words text-xl font-bold text-slate-950 sm:text-2xl">{{ medication.name }}</h3>
+              {% if medication.low_stock %}
+              <span class="rounded-full bg-amber-100 px-3 py-1 text-sm font-bold text-amber-950">Stock low</span>
+              {% elif medication.days_left is none %}
+              <span class="rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-800">Schedule needed</span>
+              {% else %}
+              <span class="rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-950">Stock OK</span>
+              {% endif %}
+            </div>
+            <p class="mt-1 text-lg text-slate-700">{{ medication.dosage }}{% if medication.form %} · {{ medication.form|capitalize }}{% endif %}</p>
+          </div>
+        </div>
+
+        <dl class="mt-5 grid gap-3 sm:grid-cols-3">
+          <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <dt class="text-sm font-semibold uppercase tracking-wide text-slate-600">Current stock</dt>
+            <dd class="mt-1 text-xl font-bold text-slate-950">{{ medication.stock_label }} {{ medication.stock_unit_label }}</dd>
+          </div>
+          <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <dt class="text-sm font-semibold uppercase tracking-wide text-slate-600">Days remaining</dt>
+            <dd class="mt-1 text-xl font-bold text-slate-950">{{ medication.days_left_label }}</dd>
+          </div>
+          <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <dt class="text-sm font-semibold uppercase tracking-wide text-slate-600">Average daily use</dt>
+            <dd class="mt-1 text-xl font-bold text-slate-950">{{ medication.daily_quantity_label }}</dd>
+          </div>
+        </dl>
+
+        <div class="mt-5">
+          <h4 class="text-lg font-bold text-slate-950">Schedules</h4>
+          {% if medication.schedules %}
+          <ul class="mt-2 flex flex-wrap gap-2">
+            {% for schedule in medication.schedules %}
+            <li class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-base font-medium text-slate-800">{{ schedule.time_label }} · {{ schedule.days_label }} · {{ schedule.quantity_label }} {{ schedule.unit_label }}</li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="mt-2 text-base text-slate-700">No active dose schedule.</p>
+          {% endif %}
+        </div>
+
+        {% if medication.notes %}
+        <div class="mt-5 border-t border-slate-200 pt-4">
+          <h4 class="text-base font-bold text-slate-900">Care note</h4>
+          <p class="mt-1 text-base leading-6 text-slate-700">{{ medication.notes }}</p>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="flex flex-col gap-3 border-t border-slate-200 bg-slate-50/70 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+        <a href="{{ url_for('refill_medication', medication_id=medication.id) }}" class="inline-flex min-h-12 items-center justify-center rounded-xl border-2 border-sky-900 bg-white px-5 text-base font-bold text-sky-950 hover:bg-sky-50 focus:outline-none focus:ring-4 focus:ring-sky-700/25">Restock</a>
+        <a href="{{ url_for('edit_medication', medication_id=medication.id) }}" class="inline-flex min-h-12 items-center justify-center rounded-xl border-2 border-slate-500 bg-white px-5 text-base font-bold text-slate-900 hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-slate-500/25">Edit medication</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="rounded-3xl border-2 border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+    <h2 class="text-2xl font-bold text-slate-950">No medications yet</h2>
+    <p class="mx-auto mt-2 max-w-xl text-lg leading-7 text-slate-700">Add a medication to keep its schedule and stock details here.</p>
+    <a href="{{ url_for('add_medication') }}" class="mt-6 inline-flex min-h-14 items-center justify-center rounded-xl bg-sky-900 px-6 text-lg font-bold text-white shadow-sm transition-colors hover:bg-sky-800 active:bg-sky-950 focus:outline-none focus:ring-4 focus:ring-sky-700/25">Add medication</a>
+  </div>
+  {% endif %}
+</section>
+
+{% endblock main %}

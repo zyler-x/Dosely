@@ -1,15 +1,15 @@
 {% extends "layout.html" %}
-{% block title %}Refill medication{% endblock %}
+{% block title %}Restock medication{% endblock %}
 {% block main %}
 
 <!-- Refill form design follows Flowbite's large input and button patterns, adapted for Dosely's stock field: https://flowbite.com/docs/forms/input-field/ and https://flowbite.com/docs/components/buttons/ . -->
 <section class="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8" aria-labelledby="refill-title">
-  <a href="{{ url_for('index') }}" class="mb-5 inline-flex min-h-12 items-center rounded-lg px-3 text-base font-semibold text-sky-900 underline decoration-2 underline-offset-4 hover:text-sky-700 focus:outline-none focus:ring-4 focus:ring-sky-700/25">Back to medications</a>
+  <a href="{{ url_for('medications') }}" class="mb-5 inline-flex min-h-12 items-center rounded-lg px-3 text-base font-semibold text-sky-900 underline decoration-2 underline-offset-4 hover:text-sky-700 focus:outline-none focus:ring-4 focus:ring-sky-700/25">Back to medications</a>
 
   <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
     <div class="bg-sky-950 px-6 py-7 text-white sm:px-8 sm:py-8">
       <p class="text-base font-semibold uppercase tracking-wider text-sky-200">Update your stock</p>
-      <h1 id="refill-title" class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Refill {{ medication.name }}</h1>
+      <h1 id="refill-title" class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Restock {{ medication.name }}</h1>
       <p class="mt-2 text-lg leading-7 text-sky-100">You currently have {{ medication.stock_current_label }} {{ medication.stock_unit_label }}.</p>
     </div>
 
@@ -29,7 +29,7 @@
           <input id="amount" name="amount" type="number" min="0.01" step="any" inputmode="decimal" value="{{ amount }}" required aria-describedby="amount-help" class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm placeholder:text-slate-500 focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" placeholder="For example, 30" autofocus />
         </div>
         <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <a href="{{ url_for('index') }}" class="inline-flex min-h-14 items-center justify-center rounded-xl border-2 border-slate-500 px-6 text-lg font-semibold text-slate-900 hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-slate-500/25">Cancel</a>
+          <a href="{{ url_for('medications') }}" class="inline-flex min-h-14 items-center justify-center rounded-xl border-2 border-slate-500 px-6 text-lg font-semibold text-slate-900 hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-slate-500/25">Cancel</a>
           <button type="submit" class="inline-flex min-h-14 items-center justify-center rounded-xl bg-sky-900 px-7 text-lg font-bold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/25">Add to stock</button>
         </div>
       </form>

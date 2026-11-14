@@ -1,43 +1,65 @@
-<!-- Dosely intake controls, extracted as a partial so Fetch can replace one dose without refreshing the dashboard. -->
-<article id="intake-{{ intake.id }}" data-intake-card data-status="{{ intake.status }}" data-quantity="{{ intake.quantity }}" data-medication-name="{{ medication.name }}" data-time-label="{{ intake.time_label }}">
-  <div class="mt-3 flex justify-end">
-    {% if intake.status == 'taken' %}
-    <span class="rounded-full bg-emerald-100 px-3 py-1 text-base font-bold text-emerald-950">Taken</span>
-    {% elif intake.status == 'skipped' %}
-    <span class="rounded-full bg-amber-100 px-3 py-1 text-base font-bold text-amber-950">Skipped</span>
-    {% else %}
-    <span class="rounded-full bg-slate-100 px-3 py-1 text-base font-bold text-slate-800">Due</span>
-    {% endif %}
+<!-- Original Dosely dose card, adapted from the daily schedule data so Fetch can replace a complete dose card without a reload. -->
+<article id="intake-{{ intake.id }}" data-intake-card data-status="{{ intake.status }}" data-quantity="{{ intake.quantity }}" data-is-overdue="{{ 'true' if intake.is_overdue else 'false' }}" data-medication-name="{{ intake.medication_name }}" data-time-label="{{ intake.time_label }}" class="rounded-3xl border-2 bg-white p-5 shadow-sm sm:p-6 {% if intake.is_overdue %}border-rose-300{% else %}border-slate-200{% endif %}">
+  <div class="grid gap-4 sm:grid-cols-[8rem_minmax(0,1fr)] lg:grid-cols-[8rem_minmax(0,1fr)_14rem] lg:gap-6">
+    <div>
+      <p class="text-2xl font-bold tabular-nums text-sky-950 sm:text-3xl">{{ intake.time_label }}</p>
+      <p class="mt-1 text-sm leading-5 text-slate-600">{{ intake.time_band_label }}</p>
+    </div>
+
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-2">
+        <h3 class="break-words text-xl font-bold text-slate-950">{{ intake.medication_name }}</h3>
+        {% if intake.status == 'taken' %}
+        <span class="rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-950">Taken</span>
+        {% elif intake.status == 'skipped' %}
+        <span class="rounded-full bg-amber-100 px-3 py-1 text-sm font-bold text-amber-950">Skipped</span>
+        {% elif intake.is_overdue %}
+        <span class="rounded-full bg-rose-100 px-3 py-1 text-sm font-bold text-rose-950">Not logged</span>
+        {% else %}
+        <span class="rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-800">Due</span>
+        {% endif %}
+      </div>
+      <p class="mt-1 text-base leading-6 text-slate-700">{{ intake.dosage }}{% if intake.form %} · {{ intake.form|capitalize }}{% endif %}</p>
+      <p class="mt-1 text-base leading-6 text-slate-800">Take {{ intake.quantity_label }} {{ intake.unit_label if intake.quantity == 1 else intake.unit_plural_label }}</p>
+
+      <form
+        action="{{ url_for('update_intake_status', intake_id=intake.id) }}"
+        method="post"
+        data-intake-form
+        class="mt-4 flex flex-wrap gap-2"
+        aria-label="Update {{ intake.medication_name }} dose at {{ intake.time_label }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button
+          class="inline-flex min-h-12 items-center justify-center rounded-xl border-2 px-5 text-base font-bold transition focus:outline-none focus:ring-4 focus:ring-emerald-700/25 {% if intake.status == 'taken' %}border-emerald-800 bg-emerald-800 text-white{% else %}border-emerald-800 bg-white text-emerald-950 hover:bg-emerald-50{% endif %}"
+          type="submit"
+          name="status"
+          value="taken"
+          aria-pressed="{{ 'true' if intake.status == 'taken' else 'false' }}">
+          Taken
+        </button>
+        <button
+          class="inline-flex min-h-12 items-center justify-center rounded-xl border-2 px-5 text-base font-bold transition focus:outline-none focus:ring-4 focus:ring-amber-700/25 {% if intake.status == 'skipped' %}border-amber-800 bg-amber-800 text-white{% else %}border-amber-800 bg-white text-amber-950 hover:bg-amber-50{% endif %}"
+          type="submit"
+          name="status"
+          value="skipped"
+          aria-pressed="{{ 'true' if intake.status == 'skipped' else 'false' }}">
+          Skipped
+        </button>
+        {% if intake.status != 'pending' %}
+        <button
+          class="inline-flex min-h-12 items-center justify-center rounded-xl border-2 border-slate-500 bg-white px-5 text-base font-bold text-slate-800 transition hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-slate-500/25 disabled:cursor-not-allowed disabled:opacity-50"
+          type="submit"
+          name="status"
+          value="pending">
+          Undo
+        </button>
+        {% endif %}
+      </form>
+    </div>
+
+    <div class="border-t border-slate-200 pt-3 sm:col-start-2 lg:col-start-auto lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0 lg:text-right">
+      <p class="text-base font-semibold text-slate-700">Note</p>
+      <p class="mt-1 text-base leading-6 text-slate-900">{{ intake.care_note }}</p>
+    </div>
   </div>
-  <form
-    action="{{ url_for('update_intake_status', intake_id=intake.id) }}"
-    method="post"
-    data-intake-form
-    class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3"
-    aria-label="Update {{ medication.name }} dose at {{ intake.time_label }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-    <button
-      class="min-h-12 rounded-xl border-2 px-3 text-base font-bold transition focus:outline-none focus:ring-4 focus:ring-emerald-700/25 {% if intake.status == 'taken' %}border-emerald-800 bg-emerald-800 text-white{% else %}border-emerald-800 bg-white text-emerald-950 hover:bg-emerald-50{% endif %}"
-      type="submit"
-      name="status"
-      value="taken"
-      aria-pressed="{{ 'true' if intake.status == 'taken' else 'false' }}">
-      Taken
-    </button>
-    <button
-      class="min-h-12 rounded-xl border-2 px-3 text-base font-bold transition focus:outline-none focus:ring-4 focus:ring-amber-700/25 {% if intake.status == 'skipped' %}border-amber-800 bg-amber-800 text-white{% else %}border-amber-800 bg-white text-amber-950 hover:bg-amber-50{% endif %}"
-      type="submit"
-      name="status"
-      value="skipped"
-      aria-pressed="{{ 'true' if intake.status == 'skipped' else 'false' }}">
-      Skipped
-    </button>
-    <button
-      class="min-h-12 rounded-xl border-2 border-slate-500 bg-white px-3 text-base font-bold text-slate-800 transition hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-slate-500/25 disabled:cursor-not-allowed disabled:opacity-50"
-      type="submit"
-      name="status"
-      value="pending">
-      Undo
-    </button>
-  </form>
 </article>
