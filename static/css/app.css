@@ -41,3 +41,42 @@
   border-radius: 9999px;
   background-color: #075985;
 }
+
+/* Dosely report chart styling, adapted to the daily and hourly bars in report.html. */
+.report-stack-track {
+  display: flex;
+  height: 1.5rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: #e2e8f0;
+}
+
+.report-stack-segment {
+  display: block;
+  min-width: 0;
+  flex: 0 0 0%;
+  transition: flex-basis 300ms ease;
+}
+
+.report-hour-track {
+  height: 1rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: #e2e8f0;
+}
+
+.report-hour-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background-color: #0369a1;
+  transition: width 300ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .report-stack-segment,
+  .report-hour-fill {
+    transition: none;
+  }
+}

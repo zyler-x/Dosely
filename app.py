@@ -4,13 +4,14 @@ import os
 
 from cs50 import SQL
 from datetime import date, datetime, timedelta
-from flask import Flask, abort, flash, redirect, render_template, request, session
+from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 from flask_session import Session
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from init_db import init_db, DB
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from helpers import (
+    build_adherence_report,
     format_time_12h,
     get_intake_view,
     login_required,
@@ -83,24 +84,37 @@ def render_error_page(status_code):
     ), status_code
 
 
+# Dedicated error URLs let HTTP errors redirect to the branded page and keep
+# their original status code on the final response.
+@app.route("/errors/<int:status_code>")
+def show_error_page(status_code):
+    if status_code not in {400, 404, 500}:
+        status_code = 404
+    return render_error_page(status_code)
+
+
+def redirect_to_error_page(status_code):
+    return redirect(url_for("show_error_page", status_code=status_code))
+
+
 @app.errorhandler(400)
 def bad_request(error):
-    return render_error_page(400)
+    return redirect_to_error_page(400)
 
 
 @app.errorhandler(CSRFError)
 def csrf_error(error):
-    return render_error_page(400)
+    return redirect_to_error_page(400)
 
 
 @app.errorhandler(404)
 def page_not_found(error):
-    return render_error_page(404)
+    return redirect_to_error_page(404)
 
 
 @app.errorhandler(500)
 def internal_server_error(error):
-    return render_error_page(500)
+    return redirect_to_error_page(500)
 
 @app.route("/")
 @login_required
@@ -232,6 +246,53 @@ def index():
         skipped_quantity_label=f"{skipped_quantity:g}",
         remaining_quantity_label=f"{remaining_quantity:g}",
         progress=progress,
+    )
+
+
+# Dosely reporting feature, built from the versioned medication schedules
+# and recorded intake history; unlogged doses are derived and never persisted.
+@app.route("/report")
+@login_required
+def report():
+    today = date.today()
+    default_end = today
+    default_start = today - timedelta(days=6)
+    date_errors = []
+
+    def read_report_date(field_name, fallback):
+        value = request.args.get(field_name, "")
+        if not value:
+            return fallback
+        try:
+            parsed = date.fromisoformat(value)
+            if parsed.isoformat() != value:
+                raise ValueError
+            return parsed
+        except ValueError:
+            date_errors.append("Enter valid start and end dates.")
+            return fallback
+
+    start_date = read_report_date("from_date", default_start)
+    end_date = read_report_date("to_date", default_end)
+
+    if end_date > today:
+        date_errors.append("The report end date cannot be in the future.")
+        end_date = today
+    if start_date > end_date:
+        date_errors.append("The start date must be on or before the end date.")
+        start_date, end_date = default_start, default_end
+    if (end_date - start_date).days > 366:
+        date_errors.append("Choose a date range of one year or less.")
+        start_date = end_date - timedelta(days=366)
+
+    report_data = build_adherence_report(db, session["user_id"], start_date, end_date)
+    return render_template(
+        "report.html",
+        report=report_data,
+        from_date=start_date.isoformat(),
+        to_date=end_date.isoformat(),
+        today_date=today.isoformat(),
+        date_errors=date_errors,
     )
 
 
