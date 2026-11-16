@@ -27,7 +27,7 @@
            aria-label="Main navigation">
         <div class="flex min-w-0 flex-wrap items-center gap-1 sm:gap-3">
           <a href="{{ url_for('index') if session.get('user_id') else url_for('login') }}"
-             class="mr-2 inline-flex min-h-12 shrink-0 items-center gap-3 rounded-lg text-sky-950 focus:outline-none focus:ring-4 focus:ring-sky-700/25"
+             class="mr-2 inline-flex min-h-12 shrink-0 items-center gap-3 rounded-lg text-sky-950"
              aria-label="Dosely home">
             <img class="h-11 w-11 rounded-2xl"
                  src="{{ url_for('static', filename='img/icon.svg') }}"
@@ -36,13 +36,13 @@
           </a>
           {% if session.get("user_id") %}
             <a href="{{ url_for('index') }}"
-               class="inline-flex min-h-12 items-center rounded-xl px-3 text-base font-semibold transition-colors focus:outline-none focus:ring-4 focus:ring-sky-700/25 sm:px-4 {% if request.endpoint == 'index' %}bg-teal-50 text-teal-900{% else %}text-slate-800 hover:bg-teal-50 hover:text-teal-900{% endif %}"
+               class="inline-flex min-h-12 items-center rounded-xl px-3 text-base font-semibold transition-colors focus:outline-none focus:ring-4 focus:ring-sky-700/25 sm:px-4 {% if request.endpoint == 'index' %}bg-sky-50 text-sky-900{% else %}text-slate-800 hover:bg-sky-50 hover:text-sky-900{% endif %}"
                {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Today</a>
             <a href="{{ url_for('medications') }}"
-               class="inline-flex min-h-12 items-center rounded-xl px-3 text-base font-semibold transition-colors focus:outline-none focus:ring-4 focus:ring-sky-700/25 sm:px-4 {% if request.endpoint in ['medications', 'add_medication', 'edit_medication', 'refill_medication'] %}bg-teal-50 text-teal-900{% else %}text-slate-800 hover:bg-teal-50 hover:text-teal-900{% endif %}"
+               class="inline-flex min-h-12 items-center rounded-xl px-3 text-base font-semibold transition-colors focus:outline-none focus:ring-4 focus:ring-sky-700/25 sm:px-4 {% if request.endpoint in ['medications', 'add_medication', 'edit_medication', 'refill_medication'] %}bg-sky-50 text-sky-900{% else %}text-slate-800 hover:bg-sky-50 hover:text-sky-900{% endif %}"
                {% if request.endpoint in ['medications', 'add_medication', 'edit_medication', 'refill_medication'] %}aria-current="page"{% endif %}>Medications</a>
             <a href="{{ url_for('report') }}"
-               class="inline-flex min-h-12 items-center rounded-xl px-3 text-base font-semibold transition-colors focus:outline-none focus:ring-4 focus:ring-sky-700/25 sm:px-4 {% if request.endpoint == 'report' %}bg-teal-50 text-teal-900{% else %}text-slate-800 hover:bg-teal-50 hover:text-teal-900{% endif %}"
+               class="inline-flex min-h-12 items-center rounded-xl px-3 text-base font-semibold transition-colors focus:outline-none focus:ring-4 focus:ring-sky-700/25 sm:px-4 {% if request.endpoint == 'report' %}bg-sky-50 text-sky-900{% else %}text-slate-800 hover:bg-sky-50 hover:text-sky-900{% endif %}"
                {% if request.endpoint == 'report' %}aria-current="page"{% endif %}>Report</a>
           {% endif %}
         </div>
@@ -57,7 +57,7 @@
             </form>
           {% else %}
             <a href="{{ url_for('login') }}"
-               class="inline-flex min-h-12 items-center rounded-xl px-3 text-base font-semibold text-slate-800 transition-colors hover:bg-teal-50 hover:text-teal-900 focus:outline-none focus:ring-4 focus:ring-sky-700/25 sm:px-4">Sign
+               class="inline-flex min-h-12 items-center rounded-xl px-3 text-base font-semibold text-slate-800 transition-colors hover:bg-sky-50 hover:text-sky-900 focus:outline-none focus:ring-4 focus:ring-sky-700/25 sm:px-4">Sign
             in</a>
             <a href="{{ url_for('register') }}"
                class="inline-flex min-h-12 items-center justify-center rounded-xl bg-sky-900 px-3 text-base font-semibold text-white hover:bg-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/25 sm:px-4">Register</a>
