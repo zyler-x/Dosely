@@ -58,25 +58,179 @@
   transition: flex-basis 300ms ease;
 }
 
-.report-hour-track {
-  height: 1rem;
-  overflow: hidden;
-  border-radius: 9999px;
-  background-color: #e2e8f0;
-}
-
-.report-hour-fill {
-  display: block;
-  width: 0;
-  height: 100%;
-  border-radius: inherit;
-  background-color: #0369a1;
-  transition: width 300ms ease;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .report-stack-segment,
-  .report-hour-fill {
+  .report-stack-segment {
     transition: none;
+  }
+}
+
+/* Print layout for a clean paper copy of the selected medication report. */
+@page {
+  size: A4 portrait;
+  margin: 9mm;
+}
+
+@media print {
+  body {
+    display: block !important;
+    background: #fff !important;
+    color: #111827 !important;
+    font-size: 9pt !important;
+    line-height: 1.25 !important;
+    print-color-adjust: economy;
+    -webkit-print-color-adjust: economy;
+  }
+
+  body > header,
+  body > footer,
+  .print-hide,
+  .print-hide-chart {
+    display: none !important;
+  }
+
+  #content {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+  }
+
+  #content > section[aria-labelledby="report-title"] {
+    max-width: none !important;
+    padding: 0 !important;
+    font-size: 9pt !important;
+  }
+
+  #content > section[aria-labelledby="report-title"] > header {
+    margin-bottom: 8pt !important;
+    border-bottom: 1px solid #94a3b8;
+    padding-bottom: 6pt !important;
+    display: block !important;
+  }
+
+  #content > section[aria-labelledby="report-title"] > header > div > p:first-child {
+    margin: 0 !important;
+    font-size: 8pt !important;
+  }
+
+  #content > section[aria-labelledby="report-title"] h1 {
+    margin: 2pt 0 !important;
+    font-size: 18pt !important;
+    line-height: 1.15 !important;
+  }
+
+  #content > section[aria-labelledby="report-title"] > header p {
+    margin-top: 3pt !important;
+    font-size: 9pt !important;
+    line-height: 1.25 !important;
+  }
+
+  #content > section[aria-labelledby="report-title"] > section,
+  #content > section[aria-labelledby="report-title"] > aside {
+    margin-bottom: 8pt !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  #content > section[aria-labelledby="report-title"] h2 {
+    margin-top: 0 !important;
+    margin-bottom: 2pt !important;
+    font-size: 11pt !important;
+    line-height: 1.2 !important;
+  }
+
+  #content > section[aria-labelledby="report-title"] h3,
+  #content > section[aria-labelledby="report-title"] h4 {
+    font-size: 9pt !important;
+  }
+
+  #content > section[aria-labelledby="report-title"] p {
+    line-height: 1.25 !important;
+  }
+
+  #content > section[aria-labelledby="report-title"] article {
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 3pt !important;
+    background: #fff !important;
+    padding: 5pt !important;
+    box-shadow: none !important;
+  }
+
+  #content > section[aria-labelledby="report-title"] [aria-labelledby="adherence-title"] > div.grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 4pt !important;
+  }
+
+  #content > section[aria-labelledby="report-title"] [aria-labelledby="adherence-title"] article p {
+    margin: 0 !important;
+    font-size: 8pt !important;
+  }
+
+  #content > section[aria-labelledby="report-title"] [aria-labelledby="adherence-title"] article p:nth-child(2) {
+    margin-top: 2pt !important;
+    font-size: 14pt !important;
+  }
+
+  #content > section[aria-labelledby="report-title"] [aria-labelledby="adherence-title"] article p:nth-child(3) {
+    margin-top: 1pt !important;
+    font-size: 7.5pt !important;
+  }
+
+  #content > section[aria-labelledby="daily-chart-title"] .space-y-4 {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 4pt 10pt !important;
+  }
+
+  #content > section[aria-labelledby="daily-chart-title"] .space-y-4 > * + * {
+    margin-top: 0 !important;
+  }
+
+  #content > section[aria-labelledby="schedules-report-title"] article ul {
+    margin-top: 2pt !important;
+  }
+
+  #content > section[aria-labelledby="daily-detail-title"] table,
+  #content > section[aria-labelledby="by-medication-title"] table,
+  #content > section[aria-labelledby="stock-report-title"] table {
+    font-size: 7.5pt !important;
+  }
+
+  #content > section[aria-labelledby="daily-detail-title"] p {
+    font-size: 8pt !important;
+  }
+
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  table {
+    width: 100% !important;
+    min-width: 0 !important;
+    font-size: 7.5pt !important;
+  }
+
+  th,
+  td {
+    padding: 3pt !important;
+  }
+
+  .report-stack-track {
+    height: 10pt !important;
+  }
+
+  .report-stack-track,
+  article,
+  tr {
+    break-inside: avoid;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
   }
 }

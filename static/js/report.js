@@ -1,5 +1,8 @@
 // Dosely report chart code, adapted to the count attributes rendered by report.html.
 // It uses standard DOM APIs and CSS from app.css; no external chart library code is copied.
+// The print action uses the browser's native print dialog for the currently selected report.
+document.querySelector("[data-print-report]")?.addEventListener("click", () => window.print());
+
 document.querySelectorAll("[data-daily-stack]").forEach((track) => {
   const total = Number(track.dataset.total);
   ["taken", "skipped", "unlogged"].forEach((status) => {
@@ -7,11 +10,4 @@ document.querySelectorAll("[data-daily-stack]").forEach((track) => {
     const count = Number(track.dataset[status]);
     segment.style.flexBasis = total > 0 ? `${(count / total) * 100}%` : "0%";
   });
-});
-
-const hourlyBars = Array.from(document.querySelectorAll("[data-hour-bar]"));
-const maxHourlyCount = Math.max(0, ...hourlyBars.map((bar) => Number(bar.dataset.count)));
-hourlyBars.forEach((bar) => {
-  const count = Number(bar.dataset.count);
-  bar.style.width = maxHourlyCount > 0 ? `${(count / maxHourlyCount) * 100}%` : "0%";
 });

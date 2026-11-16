@@ -316,6 +316,15 @@ def build_adherence_report(db, user_id, start_date, end_date, now=None):
             if daily_quantity > 0
             else None
         )
+        # Dosely's default low-stock indicator is fewer than seven scheduled days remaining.
+        medication["stock_status"] = (
+            "Stock low" if medication["days_left"] is not None and medication["days_left"] < 7
+            else "Stock OK" if medication["days_left"] is not None
+            else "Not calculated"
+        )
+        medication["days_left_label"] = (
+            f"{medication['days_left']:g} days" if medication["days_left"] is not None else "Not calculated"
+        )
 
     intake_rows = db.execute(
         """SELECT i.id, i.schedule_id, i.scheduled_at, i.status, i.quantity, i.notes,
@@ -352,17 +361,13 @@ def build_adherence_report(db, user_id, start_date, end_date, now=None):
         cursor_date += timedelta(days=1)
 
     totals = {"taken": 0, "skipped": 0, "unlogged": 0, "upcoming": 0}
-    missed_by_hour = [
-        {"hour": hour, "label": datetime.strptime(f"{hour:02d}:00", "%H:%M").strftime("%I %p").lstrip("0"), "count": 0}
-        for hour in range(24)
-    ]
+    # Inspired by the user's time-band table reference; counts use Dosely's scheduled outcomes.
     missed_by_period = [
-        {"label": "12 AM–5:59 AM", "count": 0},
-        {"label": "6 AM–11:59 AM", "count": 0},
-        {"label": "12 PM–5:59 PM", "count": 0},
-        {"label": "6 PM–11:59 PM", "count": 0},
+        {"label": "Night (00:00-05:59)", "expected": 0, "taken": 0, "missed": 0},
+        {"label": "Morning (06:00-11:59)", "expected": 0, "taken": 0, "missed": 0},
+        {"label": "Afternoon (12:00-17:59)", "expected": 0, "taken": 0, "missed": 0},
+        {"label": "Evening (18:00-23:59)", "expected": 0, "taken": 0, "missed": 0},
     ]
-
     for schedule in schedules:
         medication = medications_by_id.get(schedule["medication_id"])
         if medication is None or not schedule["days"]:
@@ -394,10 +399,12 @@ def build_adherence_report(db, user_id, start_date, end_date, now=None):
                     totals[status] += 1
                     day_row[status] += 1
                     medication[status] += 1
-                    if status in {"skipped", "unlogged"}:
-                        hour = scheduled_time.hour
-                        missed_by_hour[hour]["count"] += 1
-                        missed_by_period[hour // 6]["count"] += 1
+                    period = missed_by_period[scheduled_time.hour // 6]
+                    period["expected"] += 1
+                    if status == "taken":
+                        period["taken"] += 1
+                    else:
+                        period["missed"] += 1
             occurrence_date += timedelta(days=1)
 
     due_total = totals["taken"] + totals["skipped"] + totals["unlogged"]
@@ -407,8 +414,8 @@ def build_adherence_report(db, user_id, start_date, end_date, now=None):
         medication_due = medication["taken"] + medication["skipped"] + medication["unlogged"]
         medication["due_total"] = medication_due
         medication["taken_rate"] = round(medication["taken"] / medication_due * 100) if medication_due else None
-    max_missed = max((period["count"] for period in missed_by_period), default=0)
-    most_missed_periods = [period["label"] for period in missed_by_period if period["count"] == max_missed and max_missed > 0]
+    max_missed = max((period["missed"] for period in missed_by_period), default=0)
+    most_missed_periods = [period["label"] for period in missed_by_period if period["missed"] == max_missed and max_missed > 0]
 
     for day_row in daily_rows:
         day_row["due"] = day_row["taken"] + day_row["skipped"] + day_row["unlogged"]
@@ -436,7 +443,7 @@ def build_adherence_report(db, user_id, start_date, end_date, now=None):
         "due_total": due_total,
         "taken_rate": taken_rate,
         "daily_rows": daily_rows,
-        "missed_by_hour": missed_by_hour,
+        "time_of_day_rows": missed_by_period,
         "most_missed_periods": most_missed_periods,
         "max_missed_period_count": max_missed,
         "notes": notes,
