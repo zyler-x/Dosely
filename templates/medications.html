@@ -10,7 +10,6 @@
       <h1 id="medications-title" class="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Medications</h1>
       <p class="mt-2 text-lg leading-7 text-slate-700">Keep your list, schedules, and stock up to date.</p>
     </div>
-    <a href="{{ url_for('add_medication') }}" class="inline-flex min-h-14 w-fit shrink-0 items-center justify-center rounded-xl bg-sky-900 px-6 text-lg font-bold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-800/25">Add medication</a>
   </header>
 
   {% with messages = get_flashed_messages(with_categories=true) %}
@@ -35,9 +34,17 @@
   </aside>
   {% endif %}
 
-  <div class="mb-4">
-    <h2 class="text-2xl font-bold tracking-tight text-slate-950">Your medications</h2>
-    <p class="mt-1 text-base text-slate-700">{{ medications|length }} active{% if medications|length != 1 %} medications{% else %} medication{% endif %}</p>
+  <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <h2 class="text-2xl font-bold tracking-tight text-slate-950">Your medications</h2>
+      <p class="mt-1 text-base text-slate-700">{{ medications|length }} active{% if medications|length != 1 %} medications{% else %} medication{% endif %}</p>
+    </div>
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <a href="{{ url_for('export_calendar') }}" download class="inline-flex min-h-14 items-center justify-center rounded-xl border-2 border-slate-300 bg-white px-5 text-lg font-semibold text-slate-950 transition-colors hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-sky-700/25" aria-label="Export medication schedules as calendar reminders">
+        Export calendar (.ics)
+      </a>
+      <a href="{{ url_for('add_medication') }}" class="inline-flex min-h-14 items-center justify-center rounded-xl bg-sky-900 px-6 text-lg font-bold text-white shadow-sm transition-colors hover:bg-sky-800 active:bg-sky-950 focus:outline-none focus:ring-4 focus:ring-sky-800/25">Add medication</a>
+    </div>
   </div>
 
   {% if medications %}

@@ -3,8 +3,8 @@
 import os
 
 from cs50 import SQL
-from datetime import date, datetime, timedelta
-from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
+from datetime import date, datetime, timedelta, timezone
+from flask import Flask, Response, abort, flash, redirect, render_template, request, session, url_for
 from flask_session import Session
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from init_db import init_db, DB
@@ -12,6 +12,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from helpers import (
     build_adherence_report,
+    escape_ical_text,
+    fold_ical_line,
     format_time_12h,
     format_time_band,
     get_intake_view,
@@ -382,6 +384,92 @@ def medications():
         medications=medications,
         low_stock=low_stock,
     )
+
+
+# Dosely calendar export, based on each active local-time schedule and adapted to recurring phone reminders.
+@app.route("/medications/calendar.ics")
+@login_required
+def export_calendar():
+    user_id = session["user_id"]
+    today = date.today()
+    now = datetime.now()
+    schedules = db.execute(
+        """SELECT s.id, s.time, s.weekdays, s.quantity, s.start_date, s.end_date,
+                  m.name, m.dosage, m.form, m.notes
+           FROM schedules AS s
+           JOIN medications AS m ON m.id = s.medication_id
+           WHERE m.user_id = ? AND m.active = 1
+             AND (s.end_date IS NULL OR s.end_date >= ?)
+           ORDER BY m.name COLLATE NOCASE, s.time""",
+        user_id,
+        today.isoformat(),
+    )
+    weekday_codes = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Dosely//Medication Reminders//EN",
+        "CALSCALE:GREGORIAN",
+        "X-WR-CALNAME:Dosely Medication Reminders",
+    ]
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+    for schedule in schedules:
+        try:
+            weekdays = sorted({
+                int(value.strip())
+                for value in (schedule["weekdays"] or "").split(",")
+                if value.strip().isdigit() and 0 <= int(value.strip()) <= 6
+            })
+            first_date = max(date.fromisoformat(str(schedule["start_date"])[:10]), today)
+            end_date = date.fromisoformat(str(schedule["end_date"])[:10]) if schedule["end_date"] else None
+            dose_time = datetime.strptime(schedule["time"][:5], "%H:%M").time()
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if not weekdays:
+            continue
+
+        while first_date.weekday() not in weekdays or (
+            first_date == today and dose_time <= now.time().replace(second=0, microsecond=0)
+        ):
+            first_date += timedelta(days=1)
+        if end_date is not None and first_date > end_date:
+            continue
+
+        quantity = float(schedule["quantity"])
+        unit = schedule["form"] or "dose"
+        unit_label = unit if quantity == 1 else (unit if unit.endswith("s") else f"{unit}s")
+        title = f"Take {quantity:g} {unit_label} - {schedule['name']}"
+        description = f"{schedule['name']} - {schedule['dosage']}"
+        if schedule["notes"]:
+            description += f" - Note: {schedule['notes']}"
+        by_day = ",".join(weekday_codes[day] for day in weekdays)
+        recurrence = f"RRULE:FREQ=WEEKLY;BYDAY={by_day}"
+        if end_date is not None:
+            recurrence += f";UNTIL={end_date:%Y%m%d}T235959"
+
+        lines.extend([
+            "BEGIN:VEVENT",
+            f"UID:dosely-{user_id}-{schedule['id']}@dosely",
+            f"DTSTAMP:{timestamp}",
+            f"DTSTART:{first_date:%Y%m%d}T{schedule['time'][:2]}{schedule['time'][3:5]}00",
+            "DURATION:PT5M",
+            recurrence,
+            f"SUMMARY:{escape_ical_text(title)}",
+            f"DESCRIPTION:{escape_ical_text(description)}",
+            "BEGIN:VALARM",
+            "ACTION:DISPLAY",
+            "TRIGGER:PT0M",
+            f"DESCRIPTION:{escape_ical_text(title)}",
+            "END:VALARM",
+            "END:VEVENT",
+        ])
+
+    lines.append("END:VCALENDAR")
+    calendar_data = "\r\n".join(fold_ical_line(line) for line in lines) + "\r\n"
+    response = Response(calendar_data, content_type="text/calendar; charset=utf-8")
+    response.headers["Content-Disposition"] = "attachment; filename=dosely-medication-reminders.ics"
+    return response
 
 
 @app.route("/intakes/<int:intake_id>/status", methods=["POST"])

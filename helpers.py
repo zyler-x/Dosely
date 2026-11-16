@@ -81,6 +81,38 @@ def format_time_band(value):
     return "Evening (6:00 PM–11:59 PM)"
 
 
+def escape_ical_text(value):
+    """Escape plain text fields for iCalendar output."""
+    # Based on RFC 5545 TEXT escaping, adapted for Dosely medication names and reminder notes.
+    return (
+        str(value or "")
+        .replace("\\", "\\\\")
+        .replace(";", "\\;")
+        .replace(",", "\\,")
+        .replace("\r\n", "\\n")
+        .replace("\n", "\\n")
+        .replace("\r", "\\n")
+    )
+
+
+def fold_ical_line(value):
+    """Fold an iCalendar content line to the RFC's 75-octet limit."""
+    # Based on RFC 5545 content-line folding; UTF-8 characters remain intact across folds.
+    result = []
+    current = ""
+    octets = 0
+    for character in value:
+        size = len(character.encode("utf-8"))
+        if octets + size > 75:
+            result.append(current)
+            current = " "
+            octets = 1
+        current += character
+        octets += size
+    result.append(current)
+    return "\r\n".join(result)
+
+
 def parse_schedule_form(form):
     """Validate repeated dose-time, amount, and weekday controls."""
     submitted_times = form.getlist("schedule_time[]")
