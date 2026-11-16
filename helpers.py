@@ -402,6 +402,11 @@ def build_adherence_report(db, user_id, start_date, end_date, now=None):
 
     due_total = totals["taken"] + totals["skipped"] + totals["unlogged"]
     taken_rate = round(totals["taken"] / due_total * 100) if due_total else None
+    # Original Dosely report metric, calculated from the scheduled dose outcomes for each medication.
+    for medication in medications_by_id.values():
+        medication_due = medication["taken"] + medication["skipped"] + medication["unlogged"]
+        medication["due_total"] = medication_due
+        medication["taken_rate"] = round(medication["taken"] / medication_due * 100) if medication_due else None
     max_missed = max((period["count"] for period in missed_by_period), default=0)
     most_missed_periods = [period["label"] for period in missed_by_period if period["count"] == max_missed and max_missed > 0]
 

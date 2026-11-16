@@ -12,12 +12,12 @@
     <p class="mt-3 text-base font-semibold text-slate-800">Showing {{ from_date }} through {{ to_date }}</p>
   </header>
 
-  <form action="{{ url_for('report') }}" method="get" class="mb-8 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-label="Choose report dates">
-    <div class="mb-5">
+  <form action="{{ url_for('report') }}" method="get" class="mb-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-label="Choose report dates">
+    <div class="mb-4">
       <h2 class="text-xl font-bold text-slate-950 sm:text-2xl">Report period</h2>
       <p class="mt-1 text-base leading-7 text-slate-700">Choose a start date and an end date. The default period is the last 7 days.</p>
     </div>
-    <div class="grid gap-4 sm:grid-cols-2">
+    <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
       <div>
         <label for="from-date" class="mb-2 block text-lg font-semibold text-slate-900">From</label>
         <input id="from-date" name="from_date" type="date" value="{{ from_date }}" max="{{ today_date }}" required class="min-h-14 w-full rounded-xl border border-slate-300 bg-white px-4 text-lg text-slate-950 focus:border-sky-700 focus:outline-none focus:ring-4 focus:ring-sky-700/20" />
@@ -26,6 +26,9 @@
         <label for="to-date" class="mb-2 block text-lg font-semibold text-slate-900">To</label>
         <input id="to-date" name="to_date" type="date" value="{{ to_date }}" min="{{ from_date }}" max="{{ today_date }}" required class="min-h-14 w-full rounded-xl border border-slate-300 bg-white px-4 text-lg text-slate-950 focus:border-sky-700 focus:outline-none focus:ring-4 focus:ring-sky-700/20" />
       </div>
+      <div>
+        <button type="submit" class="inline-flex min-h-14 w-full items-center justify-center rounded-xl bg-sky-900 px-6 text-lg font-bold text-white shadow-sm transition-colors hover:bg-sky-800 active:bg-sky-950 focus:outline-none focus:ring-4 focus:ring-sky-700/25 sm:w-auto">Show report</button>
+      </div>
     </div>
     {% if date_errors %}
     <div class="mt-4 rounded-xl border-2 border-amber-500 bg-amber-50 p-4 text-base font-semibold leading-7 text-amber-950" role="alert">
@@ -33,23 +36,27 @@
       <p>Showing {{ from_date }} through {{ to_date }}.</p>
     </div>
     {% endif %}
-    <button type="submit" class="mt-5 inline-flex min-h-14 w-full items-center justify-center rounded-xl bg-sky-900 px-6 text-lg font-bold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/25 sm:w-auto">Update report</button>
   </form>
 
-  <aside class="mb-8 rounded-2xl border border-sky-200 bg-sky-50 p-5 text-base leading-7 text-sky-950" aria-label="How to read this report">
+  <aside class="mb-5 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-base leading-7 text-sky-950" aria-label="How to read this report">
     <p><strong>How to read this report:</strong> Each scheduled administration counts once. “Unlogged” is calculated when a scheduled dose is overdue and has no taken or skipped status. Missing intake records are included. Pending future doses, including doses later today, are not counted until due. This report presents data; it does not interpret results or suggest causes.</p>
   </aside>
 
-  <section class="mb-8" aria-labelledby="adherence-title">
-    <div class="mb-4">
+  <section class="mb-5" aria-labelledby="adherence-title">
+    <div class="mb-3">
       <h2 id="adherence-title" class="text-2xl font-bold text-slate-950">Adherence at a glance</h2>
       <p class="mt-1 text-base text-slate-700">{{ report.due_total }} due doses in this period · {{ report.totals.upcoming }} upcoming dose{% if report.totals.upcoming != 1 %}s{% endif %} not counted</p>
     </div>
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <article class="rounded-2xl border-2 border-teal-700 bg-teal-50 p-4 shadow-sm sm:p-5">
+        <p class="text-base font-semibold text-teal-950">Adherence</p>
+        <p class="mt-1 text-3xl font-bold tabular-nums text-teal-950">{% if report.taken_rate is not none %}{{ report.taken_rate }}%{% else %}—{% endif %}</p>
+        <p class="mt-1 text-base text-teal-950">{% if report.taken_rate is not none %}{{ report.totals.taken }} of {{ report.due_total }} due doses taken{% else %}No due doses{% endif %}</p>
+      </article>
       <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <p class="text-base font-semibold text-slate-700">Taken</p>
         <p class="mt-1 text-3xl font-bold tabular-nums text-emerald-900">{{ report.totals.taken }}</p>
-        <p class="mt-1 text-base text-slate-700">{% if report.taken_rate is not none %}{{ report.taken_rate }}% of due doses{% else %}No due doses{% endif %}</p>
+        <p class="mt-1 text-base text-slate-700">Recorded as taken</p>
       </article>
       <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <p class="text-base font-semibold text-slate-700">Skipped</p>
@@ -61,20 +68,15 @@
         <p class="mt-1 text-3xl font-bold tabular-nums text-rose-900">{{ report.totals.unlogged }}</p>
         <p class="mt-1 text-base text-slate-700">Overdue without a status</p>
       </article>
-      <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <p class="text-base font-semibold text-slate-700">Due doses</p>
-        <p class="mt-1 text-3xl font-bold tabular-nums text-sky-950">{{ report.due_total }}</p>
-        <p class="mt-1 text-base text-slate-700">Taken + skipped + unlogged</p>
-      </article>
     </div>
   </section>
 
-  <section class="mb-8 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="daily-chart-title">
-    <div class="mb-5">
+  <section class="mb-5 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-labelledby="daily-chart-title">
+    <div class="mb-3">
       <h2 id="daily-chart-title" class="text-2xl font-bold text-slate-950">Doses by day</h2>
       <p class="mt-1 text-base leading-7 text-slate-700">Each bar shows the share of due doses taken, skipped, and unlogged.</p>
     </div>
-    <div class="mb-5 flex flex-wrap gap-x-6 gap-y-2 text-base font-semibold text-slate-800" role="group" aria-label="Chart legend">
+    <div class="mb-3 flex flex-wrap gap-x-6 gap-y-2 text-base font-semibold text-slate-800" role="group" aria-label="Chart legend">
       <span class="inline-flex items-center gap-2"><span class="h-4 w-4 rounded bg-emerald-700" aria-hidden="true"></span>Taken</span>
       <span class="inline-flex items-center gap-2"><span class="h-4 w-4 rounded bg-amber-600" aria-hidden="true"></span>Skipped</span>
       <span class="inline-flex items-center gap-2"><span class="h-4 w-4 rounded bg-rose-700" aria-hidden="true"></span>Unlogged</span>
@@ -99,8 +101,8 @@
     </div>
   </section>
 
-  <section class="mb-8 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="hours-chart-title">
-    <div class="mb-5">
+  <section class="mb-5 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-labelledby="hours-chart-title">
+    <div class="mb-3">
       <h2 id="hours-chart-title" class="text-2xl font-bold text-slate-950">Skipped and unlogged by hour</h2>
       <p class="mt-1 text-base leading-7 text-slate-700">Counts are grouped by the scheduled hour, across the selected period. Longer bars show higher counts; the number is shown at right.</p>
     </div>
@@ -124,15 +126,15 @@
     </div>
   </section>
 
-  <section class="mb-8" aria-labelledby="medications-report-title">
-    <div class="mb-4">
+  <section class="mb-5" aria-labelledby="medications-report-title">
+    <div class="mb-3">
       <h2 id="medications-report-title" class="text-2xl font-bold text-slate-950">Active medications</h2>
       <p class="mt-1 text-base text-slate-700">Dose schedules shown here were in effect for at least part of the selected period.</p>
     </div>
     {% if report.medications %}
-    <div class="space-y-4">
+    <div class="space-y-3">
       {% for medication in report.medications %}
-      <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <article class="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h3 class="text-xl font-bold text-slate-950 sm:text-2xl">{{ medication.name }}</h3>
@@ -161,7 +163,8 @@
           {% endif %}
         </div>
 
-        <div class="mt-5 grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-3">
+        <div class="mt-4 grid gap-2 border-t border-slate-200 pt-3 sm:grid-cols-4">
+          <p class="rounded-xl bg-teal-50 p-3 text-base text-teal-950"><span class="block font-semibold">Adherence</span><span class="mt-1 block text-2xl font-bold tabular-nums">{% if medication.taken_rate is not none %}{{ medication.taken_rate }}%{% else %}—{% endif %}</span></p>
           <p class="rounded-xl bg-emerald-50 p-4 text-base text-emerald-950"><span class="block font-semibold">Taken</span><span class="mt-1 block text-2xl font-bold tabular-nums">{{ medication.taken }}</span></p>
           <p class="rounded-xl bg-amber-50 p-4 text-base text-amber-950"><span class="block font-semibold">Skipped</span><span class="mt-1 block text-2xl font-bold tabular-nums">{{ medication.skipped }}</span></p>
           <p class="rounded-xl bg-rose-50 p-4 text-base text-rose-950"><span class="block font-semibold">Unlogged</span><span class="mt-1 block text-2xl font-bold tabular-nums">{{ medication.unlogged }}</span></p>
@@ -174,29 +177,28 @@
     {% endif %}
   </section>
 
-  <section class="mb-8 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="daily-detail-title">
+  <section class="mb-5 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-labelledby="daily-detail-title">
     <h2 id="daily-detail-title" class="text-2xl font-bold text-slate-950">Daily counts</h2>
-    <p class="mt-1 text-base leading-7 text-slate-700">Each row shows the three dose statuses for one day.</p>
-    <ul class="mt-4 space-y-3" aria-label="Daily adherence counts">
-      {% for day in report.daily_rows %}
-      <li class="rounded-2xl border border-slate-200 p-4">
-        <h3 class="mb-3 text-lg font-bold text-slate-950">{{ day.date_label }}</h3>
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-          <p class="rounded-xl bg-emerald-50 p-3 text-base text-emerald-950"><span class="block font-semibold">Taken</span><span class="text-xl font-bold tabular-nums">{{ day.taken }}</span></p>
-          <p class="rounded-xl bg-amber-50 p-3 text-base text-amber-950"><span class="block font-semibold">Skipped</span><span class="text-xl font-bold tabular-nums">{{ day.skipped }}</span></p>
-          <p class="rounded-xl bg-rose-50 p-3 text-base text-rose-950"><span class="block font-semibold">Unlogged</span><span class="text-xl font-bold tabular-nums">{{ day.unlogged }}</span></p>
-          <p class="rounded-xl bg-slate-50 p-3 text-base text-slate-900"><span class="block font-semibold">Upcoming, not counted</span><span class="text-xl font-bold tabular-nums">{{ day.upcoming }}</span></p>
-        </div>
-      </li>
-      {% endfor %}
-    </ul>
+    <p class="mt-1 text-base leading-7 text-slate-700">Upcoming doses are listed separately and do not count toward adherence.</p>
+    <div class="mt-3 overflow-x-auto rounded-2xl border border-slate-200">
+      <table class="w-full min-w-[42rem] text-left text-base text-slate-900" aria-label="Daily adherence counts">
+        <thead class="bg-slate-100 text-sm font-bold uppercase tracking-wide text-slate-700">
+          <tr><th scope="col" class="px-4 py-3">Day</th><th scope="col" class="px-3 py-3 text-right">Due</th><th scope="col" class="px-3 py-3 text-right">Taken</th><th scope="col" class="px-3 py-3 text-right">Skipped</th><th scope="col" class="px-3 py-3 text-right">Unlogged</th><th scope="col" class="px-4 py-3 text-right">Adherence</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200">
+          {% for day in report.daily_rows %}
+          <tr><th scope="row" class="whitespace-nowrap px-4 py-3 font-semibold">{{ day.date_label }}{% if day.upcoming %}<span class="block text-sm font-normal text-slate-600">{{ day.upcoming }} upcoming</span>{% endif %}</th><td class="px-3 py-3 text-right tabular-nums">{{ day.due }}</td><td class="px-3 py-3 text-right tabular-nums">{{ day.taken }}</td><td class="px-3 py-3 text-right tabular-nums">{{ day.skipped }}</td><td class="px-3 py-3 text-right tabular-nums">{{ day.unlogged }}</td><td class="px-4 py-3 text-right font-bold tabular-nums">{% if day.taken_rate is not none %}{{ day.taken_rate }}%{% else %}—{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </section>
 
-  <section class="mb-8 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="dose-notes-title">
+  <section class="mb-5 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-labelledby="dose-notes-title">
     <h2 id="dose-notes-title" class="text-2xl font-bold text-slate-950">Dose notes</h2>
     <p class="mt-1 text-base leading-7 text-slate-700">Notes saved on intake records during this period.</p>
     {% if report.notes %}
-    <ul class="mt-4 space-y-3">
+    <ul class="mt-3 space-y-2">
       {% for note in report.notes %}
       <li class="rounded-xl border border-slate-200 bg-slate-50 p-4">
         <p class="text-base font-bold text-slate-950">{{ note.date_label }} · {{ note.time_label }} · {{ note.medication_name }}</p>
@@ -214,6 +216,6 @@
 {% endblock main %}
 
 {% block page_scripts %}
-<!-- Original Dosely chart sizing logic, adapted to report data attributes and plain browser DOM APIs; no external chart code is copied. -->
+<!-- Dosely chart sizing logic, adapted to report data attributes and plain browser DOM APIs; no external chart code is copied. -->
 <script src="{{ url_for('static', filename='js/report.js') }}"></script>
 {% endblock page_scripts %}
