@@ -5,6 +5,34 @@ body {
   -moz-osx-font-smoothing: auto;
 }
 
+/* Dosely medication confirmation dialog, styled around the native HTML dialog element. */
+.app-confirm-dialog::backdrop {
+  background: rgb(15 23 42 / 48%);
+  backdrop-filter: blur(3px);
+}
+
+.app-confirm-dialog[open] {
+  animation: app-dialog-enter 160ms ease-out both;
+}
+
+@keyframes app-dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-confirm-dialog[open] {
+    animation: none;
+  }
+}
+
 /* Larger Flatpickr controls keep the AM/PM picker easier to use by touch. */
 .flatpickr-time {
   height: 3.5rem !important;

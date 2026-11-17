@@ -1,14 +1,63 @@
 // Original Dosely code for managing repeatable medication schedule rows; adapted to
 // the data attributes in templates/partials/schedule-rows.html.
 // The time-picker setup uses Flatpickr's documented options: https://flatpickr.js.org/options/.
-// The submit confirmation uses the browser's Window.confirm API, adapted for medication deactivation forms.
-document.addEventListener("submit", (event) => {
-  const form = event.target;
-  const confirmation = form instanceof HTMLFormElement ? form.dataset.confirm : "";
+// Native dialog interaction follows the browser HTMLDialogElement pattern: https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement.
+document.addEventListener("DOMContentLoaded", () => {
+  const dialog = document.querySelector("#deactivate-dialog");
+  if (!dialog || typeof dialog.showModal !== "function") return;
 
-  if (confirmation && !window.confirm(confirmation)) {
+  const medicationName = dialog.querySelector("[data-dialog-medication-name]");
+  const cancelButton = dialog.querySelector("[data-dialog-cancel]");
+  const confirmButton = dialog.querySelector("[data-dialog-confirm]");
+  let pendingForm = null;
+  let originalSubmitter = null;
+
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.matches("form[data-confirm-dialog]")) return;
+
+    if (form.dataset.deactivationConfirmed === "true") {
+      delete form.dataset.deactivationConfirmed;
+      return;
+    }
+
     event.preventDefault();
-  }
+    pendingForm = form;
+    originalSubmitter = event.submitter instanceof HTMLElement
+      ? event.submitter
+      : form.querySelector('button[type="submit"]');
+    medicationName.textContent = form.dataset.medicationName || "This medication";
+    dialog.showModal();
+    cancelButton.focus();
+  });
+
+  cancelButton.addEventListener("click", () => dialog.close());
+
+  confirmButton.addEventListener("click", () => {
+    if (!pendingForm) return;
+
+    const form = pendingForm;
+    const submitter = originalSubmitter;
+    pendingForm = null;
+    form.dataset.deactivationConfirmed = "true";
+    dialog.close();
+
+    if (submitter instanceof HTMLElement && submitter.form === form) {
+      form.requestSubmit(submitter);
+    } else {
+      form.requestSubmit();
+    }
+  });
+
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+
+  dialog.addEventListener("close", () => {
+    pendingForm = null;
+    if (originalSubmitter?.isConnected) originalSubmitter.focus();
+    originalSubmitter = null;
+  });
 });
 
 document.addEventListener("DOMContentLoaded", () => {
