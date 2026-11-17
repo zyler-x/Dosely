@@ -1,62 +1,93 @@
 // Original Dosely code for managing repeatable medication schedule rows; adapted to
 // the data attributes in templates/partials/schedule-rows.html.
 // The time-picker setup uses Flatpickr's documented options: https://flatpickr.js.org/options/.
-// Native dialog interaction follows the browser HTMLDialogElement pattern: https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement.
-document.addEventListener("DOMContentLoaded", () => {
-  const dialog = document.querySelector("#deactivate-dialog");
-  if (!dialog || typeof dialog.showModal !== "function") return;
+// Flowbite modal and alert interactions adapt the documented components: https://flowbite.com/docs/components/modal/ and https://flowbite.com/docs/components/alerts/.
+const APP_ALERT_TIMEOUT = 9000;
+let appAlertSequence = 0;
 
-  const medicationName = dialog.querySelector("[data-dialog-medication-name]");
-  const cancelButton = dialog.querySelector("[data-dialog-cancel]");
-  const confirmButton = dialog.querySelector("[data-dialog-confirm]");
-  let pendingForm = null;
-  let originalSubmitter = null;
+function startAlertTimeout(alert, initializeDismiss = false) {
+  if (alert.dataset.timeoutStarted === "true") return;
+  alert.dataset.timeoutStarted = "true";
 
-  document.addEventListener("submit", (event) => {
-    const form = event.target;
-    if (!(form instanceof HTMLFormElement) || !form.matches("form[data-confirm-dialog]")) return;
+  const closeButton = alert.querySelector("[data-dismiss-target]");
+  if (!closeButton) return;
 
-    if (form.dataset.deactivationConfirmed === "true") {
-      delete form.dataset.deactivationConfirmed;
-      return;
+  let timeoutId = null;
+  const pause = () => {
+    window.clearTimeout(timeoutId);
+    timeoutId = null;
+  };
+  const schedule = () => {
+    if (timeoutId === null && alert.isConnected) {
+      timeoutId = window.setTimeout(() => closeButton.click(), APP_ALERT_TIMEOUT);
     }
+  };
 
-    event.preventDefault();
-    pendingForm = form;
-    originalSubmitter = event.submitter instanceof HTMLElement
-      ? event.submitter
-      : form.querySelector('button[type="submit"]');
-    medicationName.textContent = form.dataset.medicationName || "This medication";
-    dialog.showModal();
-    cancelButton.focus();
+  alert.addEventListener("pointerenter", pause);
+  alert.addEventListener("pointerleave", schedule);
+  alert.addEventListener("focusin", pause);
+  alert.addEventListener("focusout", (event) => {
+    if (!alert.contains(event.relatedTarget)) schedule();
+  });
+  closeButton.addEventListener("click", pause);
+
+  if (initializeDismiss && typeof window.initDismisses === "function") {
+    window.initDismisses();
+  } else if (typeof window.initDismisses !== "function") {
+    closeButton.addEventListener("click", () => alert.remove(), { once: true });
+  }
+  schedule();
+}
+
+window.DoselyNotifications = {
+  show(message, category = "success") {
+    const container = document.querySelector("#app-notifications");
+    const isError = ["danger", "error"].includes(category);
+    const template = document.querySelector(
+      isError ? "#flowbite-error-alert-template" : "#flowbite-success-alert-template",
+    );
+    if (!container || !template) return;
+
+    const alert = template.content.firstElementChild.cloneNode(true);
+    alert.id = `dosely-alert-${Date.now()}-${++appAlertSequence}`;
+    alert.querySelector("[data-alert-message]").textContent = String(message);
+    alert.querySelector("[data-dismiss-target]").dataset.dismissTarget = `#${alert.id}`;
+    container.appendChild(alert);
+    startAlertTimeout(alert, true);
+  },
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll("[data-app-alert]").forEach(startAlertTimeout);
+
+  const modalElement = document.querySelector("#deactivate-modal");
+  if (!modalElement) return;
+
+  const medicationName = modalElement.querySelector("[data-dialog-medication-name]");
+  const confirmButton = modalElement.querySelector("[data-modal-confirm]");
+  const modal = window.FlowbiteInstances?.getInstance("Modal", modalElement.id);
+  let pendingForm = null;
+
+  document.querySelectorAll("[data-deactivate-trigger]").forEach((trigger) => {
+    trigger.addEventListener("click", () => {
+      pendingForm = trigger.closest("form[data-deactivation-form]");
+      medicationName.textContent = trigger.dataset.medicationName || "this medication";
+    });
   });
 
-  cancelButton.addEventListener("click", () => dialog.close());
+  modalElement.querySelectorAll('[data-modal-hide="deactivate-modal"]').forEach((button) => {
+    button.addEventListener("click", () => {
+      pendingForm = null;
+    });
+  });
 
   confirmButton.addEventListener("click", () => {
     if (!pendingForm) return;
 
     const form = pendingForm;
-    const submitter = originalSubmitter;
     pendingForm = null;
-    form.dataset.deactivationConfirmed = "true";
-    dialog.close();
-
-    if (submitter instanceof HTMLElement && submitter.form === form) {
-      form.requestSubmit(submitter);
-    } else {
-      form.requestSubmit();
-    }
-  });
-
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) dialog.close();
-  });
-
-  dialog.addEventListener("close", () => {
-    pendingForm = null;
-    if (originalSubmitter?.isConnected) originalSubmitter.focus();
-    originalSubmitter = null;
+    modal?.hide();
+    form.requestSubmit();
   });
 });
 

@@ -13,18 +13,6 @@
     <a href="{{ url_for('medications') }}" class="inline-flex min-h-14 w-fit shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white px-6 text-lg font-semibold text-slate-950 shadow-sm hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-sky-700/25">Medications</a>
   </header>
 
-  {% with messages = get_flashed_messages(with_categories=true) %}
-  {% if messages %}
-  <div class="mb-6 space-y-3" role="status" aria-live="polite" aria-atomic="true">
-    {% for category, message in messages %}
-    <p class="rounded-xl border border-emerald-300 bg-emerald-50 px-5 py-4 text-lg font-semibold text-emerald-950">{{ message }}</p>
-    {% endfor %}
-  </div>
-  {% endif %}
-  {% endwith %}
-
-  <p id="intake-feedback" class="mb-6 rounded-xl border border-sky-300 bg-sky-50 px-5 py-4 text-lg font-semibold text-sky-950" role="status" aria-live="polite" aria-atomic="true" hidden></p>
-
   <section class="mb-8 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="progress-title" data-progress-summary data-total="{{ total_quantity_label }}" data-taken="{{ taken_quantity_label }}" data-skipped="{{ skipped_quantity_label }}" data-remaining="{{ remaining_quantity_label }}">
     <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
       <div>

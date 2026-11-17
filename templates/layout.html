@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% from "partials/flowbite-alert.html" import flowbite_alert %}
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -52,8 +53,9 @@
                {% if request.endpoint == 'report' %}aria-current="page"{% endif %}>Report</a>
           {% endif %}
         </div>
-        <div class="ml-auto flex shrink-0 items-center gap-2">
+        <div class="ml-auto flex shrink-0 items-center gap-4">
           {% if session.get("user_id") %}
+            <span class="max-w-24 truncate whitespace-nowrap px-1 text-2xl font-semibold sm:max-w-48" aria-label="Signed in as {{ current_user_name }}">{{ current_user_name }}</span>
             <form action="{{ url_for('logout') }}" method="post">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
               <button type="submit"
@@ -71,6 +73,16 @@
         </div>
       </nav>
     </header>
+    <!-- Dosely notifications reuse the dismissible Flowbite alert for Flask flash messages and Fetch feedback. -->
+    <div id="app-notifications" class="pointer-events-none fixed inset-x-0 bottom-6 z-50 mx-auto flex w-full max-w-7xl flex-col items-center gap-3 px-4" role="region" aria-label="Notifications" aria-relevant="additions">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+      {{ flowbite_alert("dosely-flash-" ~ loop.index, category, message) }}
+      {% endfor %}
+      {% endwith %}
+    </div>
+    <template id="flowbite-success-alert-template">{{ flowbite_alert("dosely-alert-placeholder", "success", "") }}</template>
+    <template id="flowbite-error-alert-template">{{ flowbite_alert("dosely-alert-placeholder", "danger", "") }}</template>
     <!-- Page content is supplied by each Flask/Jinja template and expands within the viewport shell. -->
     <main id="content" class="mx-auto flex w-full max-w-7xl flex-1 flex-col">
       {% block main %}
@@ -84,6 +96,7 @@
       </p>
     </footer>
     <script src="https://cdn.jsdelivr.net/npm/flowbite@4.0.1/dist/flowbite.min.js"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
     {% block page_scripts %}
     {% endblock page_scripts %}
   </body>

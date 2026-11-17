@@ -53,6 +53,18 @@ if not DB.exists():
 # Configure CS50 Library to use SQLite database
 db = SQL(f"sqlite:///{DB}")
 
+
+# Flask template context pattern, adapted to expose the signed-in user's display name in the shared navbar.
+@app.context_processor
+def inject_current_user_name():
+    user_name = session.get("user_name")
+    if not user_name and session.get("user_id") is not None:
+        rows = db.execute("SELECT name FROM users WHERE id = ?", session["user_id"])
+        user_name = rows[0]["name"] if rows else ""
+        if user_name:
+            session["user_name"] = user_name
+    return {"current_user_name": user_name or ""}
+
 @app.after_request 
 def after_request(response):
     """Ensure responses aren't cached"""
@@ -542,6 +554,7 @@ def login():
         if len(rows) == 1 and check_password_hash(rows[0]["hash"], password):
             session.clear()
             session["user_id"] = rows[0]["id"]
+            session["user_name"] = rows[0]["name"]
             return redirect("/")
 
         return render_template(
@@ -585,6 +598,7 @@ def register():
             )
             session.clear()
             session["user_id"] = user_id
+            session["user_name"] = name
             return redirect("/")
 
         return render_template(

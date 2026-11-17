@@ -40,7 +40,7 @@ document.addEventListener("submit", async (event) => {
     showFeedback(newCard);
   } catch (error) {
     buttons.forEach((button) => (button.disabled = false));
-    alert(error.message || "Could not save. Please try again.");
+    window.DoselyNotifications?.show(error.message || "Could not save. Please try again.", "danger");
   }
 });
 
@@ -74,16 +74,14 @@ function formatAmount(amount) {
 }
 
 function showFeedback(card) {
-  const feedback = document.getElementById("intake-feedback");
-  if (!feedback) return;
-
   const statusText = {
     taken: "marked as taken",
     skipped: "marked as skipped",
-    pending: "undo applied to",
+    pending: "returned to pending",
   }[card.dataset.status];
-  feedback.textContent = `${card.dataset.medicationName}, ${card.dataset.timeLabel}: ${statusText}.`;
-  feedback.hidden = false;
+  window.DoselyNotifications?.show(
+    `${card.dataset.medicationName} at ${card.dataset.timeLabel} was ${statusText}.`,
+  );
 }
 
 function updateOverdueCount(previousOverdue, nextOverdue) {
