@@ -12,6 +12,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from helpers import (
     build_adherence_report,
+    deactivate_medication_record,
     escape_ical_text,
     fold_ical_line,
     format_time_12h,
@@ -163,7 +164,7 @@ def index():
             )
 
     intake_rows = db.execute(
-        """SELECT i.id, i.status, i.quantity, i.notes, i.scheduled_at,
+        """SELECT i.id, i.status, i.quantity, i.scheduled_at,
                   s.medication_id, s.time
            FROM intakes AS i
            JOIN schedules AS s ON s.id = i.schedule_id
@@ -206,7 +207,7 @@ def index():
             else f"{medication['unit_label']}s"
         )
 
-    # Original Dosely dose cards, adapted to combine each scheduled intake with
+    # Dosely dose cards, adapted to combine each scheduled intake with
     # its medication details, right-side care note, and local time band.
     today_doses = []
     now = datetime.now()
@@ -384,6 +385,25 @@ def medications():
         medications=medications,
         low_stock=low_stock,
     )
+
+
+# Dosely route, adapted to retire medication through its active flag and retain report history.
+@app.route("/medications/<int:medication_id>/deactivate", methods=["POST"])
+@login_required
+def deactivate_medication(medication_id):
+    try:
+        medication_name = deactivate_medication_record(
+            medication_id,
+            session["user_id"],
+        )
+    except LookupError:
+        abort(404)
+
+    flash(
+        f"{medication_name} was deactivated. Its medication, schedule, and dose history remain available in reports.",
+        "success",
+    )
+    return redirect(url_for("medications"))
 
 
 # Dosely calendar export, based on each active local-time schedule and adapted to recurring phone reminders.

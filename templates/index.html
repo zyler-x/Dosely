@@ -1,6 +1,5 @@
 {% extends "layout.html" %}
 {% block title %}Today{% endblock title %}
-{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />{% endblock page_styles %}
 {% block main %}
 
 <!-- Original Dosely daily view, adapted to focus on today's dose records and keep medication management on its own page. -->
@@ -62,8 +61,8 @@
     <p class="rounded-2xl border border-slate-200 bg-white p-5 text-lg leading-7 text-slate-700">No doses are scheduled for today.</p>
     {% else %}
     <div class="rounded-3xl border-2 border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-      <h2 class="text-2xl font-bold text-slate-950">No medications yet</h2>
-      <p class="mx-auto mt-2 max-w-xl text-lg leading-7 text-slate-700">Your medication list will appear here after you add a medication.</p>
+      <h2 class="text-2xl font-bold text-slate-950">No active medications</h2>
+      <p class="mx-auto mt-2 max-w-xl text-lg leading-7 text-slate-700">Your active list is empty. Add a medication from the Medications page. Past medication records remain in reports.</p>
       <a href="{{ url_for('medications') }}" class="mt-6 inline-flex min-h-14 items-center justify-center rounded-xl bg-sky-900 px-6 text-lg font-bold text-white shadow-sm hover:bg-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/25">Go to medications</a>
     </div>
     {% endif %}

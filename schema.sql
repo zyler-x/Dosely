@@ -39,7 +39,6 @@ CREATE TABLE IF NOT EXISTS intakes (
                   -- 'pending' | 'taken' | 'skipped'
     quantity      REAL NOT NULL,             -- units deducted when logged
     logged_at     TEXT,                      -- when it was logged (local ISO)
-    notes         TEXT,                      -- extra 2: note per intake
     UNIQUE (schedule_id, scheduled_at)       -- avoids duplicates on generation
 );
 

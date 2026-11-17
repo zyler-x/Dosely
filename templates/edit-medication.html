@@ -3,16 +3,15 @@
 {% block page_styles %}
 <!-- Flatpickr's time-only picker is configured for AM/PM and five-minute increments; see https://flatpickr.js.org/examples/ and https://flatpickr.js.org/options/. -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css" />
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
 {% endblock page_styles %}
 {% block main %}
 
 <!-- Edit form reuses the Flowbite input, select, and button patterns documented at https://flowbite.com/docs/forms/input-field/ , https://flowbite.com/docs/forms/select/ , and https://flowbite.com/docs/components/buttons/ , adapted to the existing medication and schedule schema. -->
 <section class="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8" aria-labelledby="edit-medication-title">
-  <a href="{{ url_for('medications') }}" class="mb-5 inline-flex min-h-12 items-center rounded-lg px-3 text-base font-semibold text-sky-900 underline decoration-2 underline-offset-4 hover:text-sky-700 focus:outline-none focus:ring-4 focus:ring-sky-700/25">Back to medications</a>
+  <a href="{{ url_for('medications') }}" class="mb-5 inline-flex min-h-12 items-center rounded-xl px-3 text-base font-semibold text-sky-900 underline decoration-2 underline-offset-4 hover:text-sky-700 focus:outline-none focus:ring-4 focus:ring-sky-700/25">Back to medications</a>
 
   <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-    <div class="bg-gradient-to-r from-sky-950 to-teal-800 px-6 py-7 text-white sm:px-8 sm:py-8">
+    <div class="bg-gradient-to-r from-sky-950 to-sky-800 px-6 py-7 text-white sm:px-8 sm:py-8">
       <p class="text-base font-semibold uppercase tracking-wider text-sky-100">Medication details</p>
       <h1 id="edit-medication-title" class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Edit {{ medication.name }}</h1>
       <p class="mt-2 max-w-2xl text-lg leading-7 text-sky-50">Changes to the schedule apply today. Dose records already marked today are kept.</p>

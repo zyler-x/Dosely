@@ -56,6 +56,38 @@ def parse_amount(value):
     return amount if amount.is_finite() else None
 
 
+def deactivate_medication_record(medication_id, user_id, effective_date=None):
+    """Retire a medication while retaining its schedules and intake history."""
+    effective_date = effective_date or date.today()
+    effective_text = effective_date.isoformat()
+
+    # Soft deactivation keeps source records intact so historical reports can still be rebuilt.
+    with sqlite3.connect(DB) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("BEGIN IMMEDIATE")
+        medication = connection.execute(
+            """SELECT name FROM medications
+               WHERE id = ? AND user_id = ? AND active = 1""",
+            (medication_id, user_id),
+        ).fetchone()
+        if medication is None:
+            raise LookupError
+
+        # End any current or future schedule at retirement; older schedule versions remain unchanged.
+        connection.execute(
+            """UPDATE schedules SET end_date = ?
+               WHERE medication_id = ? AND (end_date IS NULL OR end_date >= ?)""",
+            (effective_text, medication_id, effective_text),
+        )
+        connection.execute(
+            """UPDATE medications SET active = 0
+               WHERE id = ? AND user_id = ? AND active = 1""",
+            (medication_id, user_id),
+        )
+
+    return medication["name"]
+
+
 def parse_time_12h(value):
     """Convert a user-entered 12-hour time to the database's 24-hour format."""
     try:
@@ -222,7 +254,7 @@ def set_intake_status(intake_id, user_id, requested_status):
 def get_intake_view(db, intake_id, user_id):
     rows = db.execute(
         """SELECT i.id, i.status, i.quantity, i.scheduled_at,
-                  s.time, m.name, m.dosage, m.form, m.notes
+                  s.time, m.name, m.dosage, m.form, m.notes AS medication_notes
            FROM intakes AS i
            JOIN schedules AS s ON s.id = i.schedule_id
            JOIN medications AS m ON m.id = s.medication_id
@@ -238,7 +270,7 @@ def get_intake_view(db, intake_id, user_id):
     intake["quantity_label"] = str(int(quantity)) if quantity.is_integer() else f"{quantity:g}"
     intake["time_label"] = format_time_12h(intake["time"])
     intake["medication_name"] = intake["name"]
-    intake["care_note"] = intake["notes"] or "No care note added."
+    intake["care_note"] = intake["medication_notes"] or "No care note added."
     intake["unit_label"] = intake["form"] or "dose"
     intake["unit_plural_label"] = intake["unit_label"] if intake["unit_label"].endswith("s") else f"{intake['unit_label']}s"
     intake["time_band_label"] = format_time_band(intake["time"])
@@ -259,11 +291,22 @@ def build_adherence_report(db, user_id, start_date, end_date, now=None):
     weekday_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
     medications = db.execute(
-        """SELECT id, name, dosage, form, stock_current
-           FROM medications
-           WHERE user_id = ? AND active = 1
+        """SELECT id, name, dosage, form, stock_current, active
+           FROM medications AS medication
+           WHERE user_id = ?
+             AND (
+               active = 1
+               OR EXISTS (
+                 SELECT 1 FROM schedules AS historical_schedule
+                 WHERE historical_schedule.medication_id = medication.id
+                   AND historical_schedule.start_date <= ?
+                   AND (historical_schedule.end_date IS NULL OR historical_schedule.end_date >= ?)
+               )
+             )
            ORDER BY name COLLATE NOCASE""",
         user_id,
+        end_text,
+        start_text,
     )
     medications_by_id = {}
     for medication in medications:
@@ -287,7 +330,7 @@ def build_adherence_report(db, user_id, start_date, end_date, now=None):
                   s.start_date, s.end_date
            FROM schedules AS s
            JOIN medications AS m ON m.id = s.medication_id
-           WHERE m.user_id = ? AND m.active = 1
+           WHERE m.user_id = ?
              AND s.start_date <= ? AND (s.end_date IS NULL OR s.end_date >= ?)
            ORDER BY s.time, s.start_date""",
         user_id,
@@ -350,16 +393,20 @@ def build_adherence_report(db, user_id, start_date, end_date, now=None):
         )
         # Dosely's default low-stock indicator is fewer than seven scheduled days remaining.
         medication["stock_status"] = (
-            "Stock low" if medication["days_left"] is not None and medication["days_left"] < 7
+            "Discontinued" if not medication["active"]
+            else "Stock low" if medication["days_left"] is not None and medication["days_left"] < 7
             else "Stock OK" if medication["days_left"] is not None
             else "Not calculated"
         )
         medication["days_left_label"] = (
-            f"{medication['days_left']:g} days" if medication["days_left"] is not None else "Not calculated"
+            f"{medication['days_left']:g} days"
+            if medication["days_left"] is not None
+            else "Not applicable" if not medication["active"]
+            else "Not calculated"
         )
 
     intake_rows = db.execute(
-        """SELECT i.id, i.schedule_id, i.scheduled_at, i.status, i.quantity, i.notes,
+        """SELECT i.id, i.schedule_id, i.scheduled_at, i.status, i.quantity,
                   m.id AS medication_id, m.name AS medication_name
            FROM intakes AS i
            JOIN schedules AS s ON s.id = i.schedule_id
@@ -453,22 +500,6 @@ def build_adherence_report(db, user_id, start_date, end_date, now=None):
         day_row["due"] = day_row["taken"] + day_row["skipped"] + day_row["unlogged"]
         day_row["taken_rate"] = round(day_row["taken"] / day_row["due"] * 100) if day_row["due"] else None
 
-    notes = []
-    for intake in intake_rows:
-        note = (intake["notes"] or "").strip()
-        if not note:
-            continue
-        scheduled_text = str(intake["scheduled_at"])
-        time_label = format_time_12h(scheduled_text[11:16])
-        note_date = datetime.strptime(scheduled_text[:10], "%Y-%m-%d")
-        notes.append({
-            "date_label": f"{note_date.strftime('%a, %b')} {note_date.day}",
-            "time_label": time_label,
-            "medication_name": intake["medication_name"],
-            "status": intake["status"],
-            "note": note,
-        })
-
     return {
         "medications": list(medications_by_id.values()),
         "totals": totals,
@@ -478,5 +509,4 @@ def build_adherence_report(db, user_id, start_date, end_date, now=None):
         "time_of_day_rows": missed_by_period,
         "most_missed_periods": most_missed_periods,
         "max_missed_period_count": max_missed,
-        "notes": notes,
     }

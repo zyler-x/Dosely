@@ -1,6 +1,16 @@
 // Original Dosely code for managing repeatable medication schedule rows; adapted to
 // the data attributes in templates/partials/schedule-rows.html.
 // The time-picker setup uses Flatpickr's documented options: https://flatpickr.js.org/options/.
+// The submit confirmation uses the browser's Window.confirm API, adapted for medication deactivation forms.
+document.addEventListener("submit", (event) => {
+  const form = event.target;
+  const confirmation = form instanceof HTMLFormElement ? form.dataset.confirm : "";
+
+  if (confirmation && !window.confirm(confirmation)) {
+    event.preventDefault();
+  }
+});
+
 document.addEventListener("DOMContentLoaded", () => {
   const form = document.querySelector("form[data-dose-schedule-form]");
   const rowsContainer = document.querySelector("[data-schedule-rows]");

@@ -7,8 +7,10 @@ SCHEMA = BASE / "schema.sql"
 
 def init_db():
     conn = sqlite3.connect(DB)
-    conn.executescript(SCHEMA.read_text(encoding="utf-8"))
-    conn.close()
+    try:
+        conn.executescript(SCHEMA.read_text(encoding="utf-8"))
+    finally:
+        conn.close()
 
 if __name__ == "__main__":
     init_db()

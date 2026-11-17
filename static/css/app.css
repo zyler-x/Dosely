@@ -1,3 +1,10 @@
+/* Atkinson Hyperlegible Next by Braille Institute improves distinction between similar letters and numerals. */
+body {
+  font-family: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+}
+
 /* Larger Flatpickr controls keep the AM/PM picker easier to use by touch. */
 .flatpickr-time {
   height: 3.5rem !important;

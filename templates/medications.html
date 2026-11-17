@@ -107,17 +107,25 @@
       <div class="flex flex-col gap-3 border-t border-slate-200 bg-slate-50/70 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
         <a href="{{ url_for('refill_medication', medication_id=medication.id) }}" class="inline-flex min-h-12 items-center justify-center rounded-xl border-2 border-sky-900 bg-white px-5 text-base font-bold text-sky-950 hover:bg-sky-50 focus:outline-none focus:ring-4 focus:ring-sky-700/25">Restock</a>
         <a href="{{ url_for('edit_medication', medication_id=medication.id) }}" class="inline-flex min-h-12 items-center justify-center rounded-xl border-2 border-slate-500 bg-white px-5 text-base font-bold text-slate-900 hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-slate-500/25">Edit medication</a>
+        <form action="{{ url_for('deactivate_medication', medication_id=medication.id) }}" method="post" data-confirm="Deactivate {{ medication.name }}? It will leave your active list. Its schedule and dose history will remain available in reports.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="inline-flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-rose-800 bg-white px-5 text-base font-bold text-rose-950 hover:bg-rose-50 focus:outline-none focus:ring-4 focus:ring-rose-700/25 sm:w-auto">Deactivate</button>
+        </form>
       </div>
     </article>
     {% endfor %}
   </div>
   {% else %}
   <div class="rounded-3xl border-2 border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-    <h2 class="text-2xl font-bold text-slate-950">No medications yet</h2>
-    <p class="mx-auto mt-2 max-w-xl text-lg leading-7 text-slate-700">Add a medication to keep its schedule and stock details here.</p>
+    <h2 class="text-2xl font-bold text-slate-950">No active medications</h2>
+    <p class="mx-auto mt-2 max-w-xl text-lg leading-7 text-slate-700">Add a medication to track its schedule and stock. Retired medication history remains in your reports.</p>
     <a href="{{ url_for('add_medication') }}" class="mt-6 inline-flex min-h-14 items-center justify-center rounded-xl bg-sky-900 px-6 text-lg font-bold text-white shadow-sm transition-colors hover:bg-sky-800 active:bg-sky-950 focus:outline-none focus:ring-4 focus:ring-sky-700/25">Add medication</a>
   </div>
   {% endif %}
 </section>
 
 {% endblock main %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% endblock page_scripts %}
