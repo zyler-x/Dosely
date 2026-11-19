@@ -1,5 +1,7 @@
 # Dosely
 
+English | [Español](README.es.md)
+
 Dosely is a small medication tracker built with Flask. It keeps your medication list in order, schedules doses by time and weekday, tracks how much you have left, and makes a simple report for appointments.
 
 It's deliberately small: no push notifications, no extra dashboards, no analytics. Just your routine, your stock, and a report you can print.
@@ -9,9 +11,11 @@ It's deliberately small: no push notifications, no extra dashboards, no analytic
 ## What it does
 
 - Shows today's doses and lets you mark them as taken or skipped.
-- Tracks stock and warns you when a medication is running low.
+- Tracks stock and warns you when a medication is running low, on both Today and Medications.
 - Supports multiple schedules per medication, each with its own time, weekdays, and quantity.
+- Counts progress by dose, with units shown as secondary detail.
 - Builds adherence reports by medication, day, and time of day.
+- Refreshes overdue doses automatically while Today is open.
 - Exports reminders as an `.ics` file for your calendar.
 - Prints a clean report to take to an appointment.
 - Works on phones and with a keyboard.
@@ -19,10 +23,18 @@ It's deliberately small: no push notifications, no extra dashboards, no analytic
 ## Using it
 
 1. Create an account.
-2. Add a medication with its strength, form, current stock, and one or more schedules.
+2. Add a medication with its strength, form, current stock, and one or more schedules. Set the low-stock threshold in days (7 by default).
 3. Open **Today** and mark each dose as taken or skipped.
 4. Check **Medications** to refill stock or deactivate something you no longer take.
 5. Use **Report** to pick a date range, review adherence, and print it.
+
+## Good to know
+
+- **Progress counts doses, not units.** A dose of 2 tablets counts as one dose; units appear as secondary detail.
+- **Deactivation starts tomorrow.** Today's remaining doses stay available until midnight, and history remains in reports.
+- **Logged doses are protected.** If you edit a schedule, you cannot remove or move a dose already logged today until you undo it on Today.
+- **Stock follows the actual dose.** Taking a dose removes what is available; undoing it restores exactly that amount, even if stock was zero when taken.
+- **Low-stock alerts are per medication.** Each medication has its own threshold in days, shown on Today and Medications.
 
 ## Getting started
 
@@ -92,8 +104,8 @@ The fallback secret is for local development only.
 
 ```text
 app.py            Routes, accounts, and the calendar export
-helpers.py        Schedule parsing, intake updates, and reports
-init_db.py        Database setup
+helpers.py        Schedules, stock, intake updates, and reports
+init_db.py        Database creation and transaction helpers
 templates/        Jinja pages and shared partials
 static/           Compiled CSS, JavaScript, and images
 schema.sql        SQLite tables
@@ -105,7 +117,8 @@ assets/input.css  Tailwind entry point
 - **Styles not updating?** Rebuild `static/css/output.css` or keep `npm run css:watch` running.
 - **Menu or time picker not working?** They need the CDN assets, so check your connection.
 - **Starting over?** Delete `pillbox.db` and `flask_session/`; the database is recreated on the next run.
-- Passwords are hashed, forms are CSRF-protected, and everything stays on your machine. Set a real `SECRET_KEY` before putting it online.
+- **Schema changes?** There is no automatic migration. Delete `pillbox.db` and restart so `schema.sql` can recreate it.
+- Passwords are hashed, forms are CSRF-protected, inputs have server-side limits, and everything stays on your machine. Set a real `SECRET_KEY` before putting it online.
 - Made with Flask, SQLite, Jinja, Tailwind CSS 4, Flowbite, Flatpickr, and plain JavaScript.
 
 That's it. Dosely doesn't tell you what to take—it just helps you keep the record straight.
