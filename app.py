@@ -12,17 +12,29 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from helpers import (
     build_adherence_report,
+    create_medication_record,
     deactivate_medication_record,
     escape_ical_text,
     fold_ical_line,
     format_time_12h,
     format_time_band,
     get_intake_view,
+    get_low_stock_medications,
     login_required,
     parse_amount,
     parse_schedule_form,
     set_intake_status,
+    update_medication_record,
 )
+
+MEDICATION_FORMS = {"tablet", "capsule", "pill", "drops", "syrup", "liquid", "inhaler", "patch", "other"}
+MAX_MEDICATION_NAME_LENGTH = 120
+MAX_DOSAGE_LENGTH = 60
+MAX_NOTES_LENGTH = 280
+MAX_USER_NAME_LENGTH = 120
+MAX_USERNAME_LENGTH = 32
+MAX_PASSWORD_LENGTH = 128
+MAX_REQUEST_BYTES = 1024 * 1024
 
 # Configure application
 app = Flask(__name__)
@@ -37,18 +49,21 @@ if not secret_key:
     )
 app.config["SECRET_KEY"] = secret_key
 
-app.config["SESSION_PERMANENT"] = False
+# Keep the session permanent and set the lifetime to 30 days, so users stay logged in for a month
+# and don't have typing their password every time, the Sign Out button is still ends the session immediately.
+app.config["SESSION_PERMANENT"] = True
 app.config["SESSION_TYPE"] = "filesystem"
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BYTES
 Session(app)
 
 # CSRF protection for forms and fetch() calls (token sent as X-CSRFToken).
 app.config["WTF_CSRF_TIME_LIMIT"] = None
 csrf = CSRFProtect(app)
 
-if not DB.exists():
-    init_db()
+# Create the database on first run and migrate an existing one to the current schema.
+init_db()
 
 # Configure CS50 Library to use SQLite database
 db = SQL(f"sqlite:///{DB}")
@@ -82,6 +97,10 @@ def render_error_page(status_code):
             "We couldn't process that request",
             "Some information may be missing or no longer valid. Go back and try again.",
         ),
+        413: (
+            "That request is too large",
+            "The information you submitted is larger than Dosely can accept. Shorten it and try again.",
+        ),
         404: (
             "Page not found",
             "The page may have moved, or the address may be incorrect.",
@@ -104,7 +123,7 @@ def render_error_page(status_code):
 # their original status code on the final response.
 @app.route("/errors/<int:status_code>")
 def show_error_page(status_code):
-    if status_code not in {400, 404, 500}:
+    if status_code not in {400, 404, 413, 500}:
         status_code = 404
     return render_error_page(status_code)
 
@@ -128,6 +147,11 @@ def page_not_found(error):
     return redirect_to_error_page(404)
 
 
+@app.errorhandler(413)
+def request_too_large(error):
+    return redirect_to_error_page(413)
+
+
 @app.errorhandler(500)
 def internal_server_error(error):
     return redirect_to_error_page(500)
@@ -142,19 +166,31 @@ def index():
 
     medications = db.execute(
         """SELECT id, name, dosage, form, notes
-           FROM medications
-           WHERE user_id = ? AND active = 1
+           FROM medications AS m
+           WHERE m.user_id = ?
+             AND (
+               m.active = 1
+               OR EXISTS (
+                 SELECT 1 FROM schedules AS s
+                 WHERE s.medication_id = m.id
+                   AND s.start_date <= ? AND (s.end_date IS NULL OR s.end_date >= ?)
+               )
+             )
            ORDER BY name COLLATE NOCASE""",
         user_id,
+        today_text,
+        today_text,
     )
     schedules = db.execute(
         """SELECT s.id, s.medication_id, s.time, s.weekdays, s.quantity
            FROM schedules AS s
            JOIN medications AS m ON m.id = s.medication_id
-           WHERE m.user_id = ? AND m.active = 1
+           WHERE m.user_id = ?
              AND s.start_date <= ? AND (s.end_date IS NULL OR s.end_date >= ?)
+             AND (m.active = 1 OR s.end_date = ?)
            ORDER BY s.time""",
         user_id,
+        today_text,
         today_text,
         today_text,
     )
@@ -181,11 +217,13 @@ def index():
            FROM intakes AS i
            JOIN schedules AS s ON s.id = i.schedule_id
            JOIN medications AS m ON m.id = s.medication_id
-           WHERE m.user_id = ? AND m.active = 1
+           WHERE m.user_id = ?
              AND substr(i.scheduled_at, 1, 10) = ?
              AND s.start_date <= ? AND (s.end_date IS NULL OR s.end_date >= ?)
+             AND (m.active = 1 OR s.end_date = ?)
            ORDER BY s.time""",
         user_id,
+        today_text,
         today_text,
         today_text,
         today_text,
@@ -243,14 +281,27 @@ def index():
 
     remaining_quantity = max(0.0, total_quantity - taken_quantity - skipped_quantity)
     completed_quantity = taken_quantity + skipped_quantity
-    progress = round(completed_quantity / total_quantity * 100) if total_quantity else 0
+
+    # Doses are the primary adherence metric on Today, matching the report.
+    total_doses = len(today_doses)
+    taken_doses = sum(1 for intake in today_doses if intake["status"] == "taken")
+    skipped_doses = sum(1 for intake in today_doses if intake["status"] == "skipped")
+    completed_doses = taken_doses + skipped_doses
+    remaining_doses = max(0, total_doses - completed_doses)
+    progress = round(completed_doses / total_doses * 100) if total_doses else 0
 
     return render_template(
         "index.html",
         medications=medications,
         today_doses=today_doses,
         overdue_count=overdue_count,
+        low_stock=get_low_stock_medications(db, user_id),
         today_label=f"{today.strftime('%A, %B')} {today.day}, {today.year}",
+        total_doses=total_doses,
+        taken_doses=taken_doses,
+        skipped_doses=skipped_doses,
+        completed_doses=completed_doses,
+        remaining_doses=remaining_doses,
         total_quantity_label=f"{total_quantity:g}",
         completed_quantity_label=f"{completed_quantity:g}",
         taken_quantity_label=f"{taken_quantity:g}",
@@ -388,7 +439,11 @@ def medications():
             if medication["days_left"] is not None
             else "Not calculated"
         )
-        medication["low_stock"] = medication["days_left"] is not None and medication["days_left"] < 7
+        stock_min = float(medication["stock_min"] or 0)
+        medication["stock_min_label"] = f"{stock_min:g}"
+        medication["low_stock"] = (
+            medication["days_left"] is not None and medication["days_left"] < stock_min
+        )
         if medication["low_stock"]:
             low_stock.append(medication)
 
@@ -412,7 +467,8 @@ def deactivate_medication(medication_id):
         abort(404)
 
     flash(
-        f"{medication_name} was deactivated. Its medication, schedule, and dose history remain available in reports.",
+        f"{medication_name} was deactivated. Today's remaining doses stay available until midnight, "
+        "and its medication, schedule, and dose history remain available in reports.",
         "success",
     )
     return redirect(url_for("medications"))
@@ -549,6 +605,13 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
+        if len(username) > MAX_USERNAME_LENGTH or len(password) > MAX_PASSWORD_LENGTH:
+            return render_template(
+                "login.html",
+                username=username[:MAX_USERNAME_LENGTH],
+                errors=["The username or password is incorrect. Please try again."],
+            )
+
         rows = db.execute("SELECT * FROM users WHERE username = ?", username)
 
         if len(rows) == 1 and check_password_hash(rows[0]["hash"], password):
@@ -580,12 +643,20 @@ def register():
 
         if not name:
             errors.append("Enter your name.")
+        elif len(name) > MAX_USER_NAME_LENGTH:
+            errors.append(f"Keep your name to {MAX_USER_NAME_LENGTH} characters or fewer.")
         if not username:
             errors.append("Choose a username.")
+        elif len(username) > MAX_USERNAME_LENGTH:
+            errors.append(f"Choose a username with {MAX_USERNAME_LENGTH} characters or fewer.")
         elif db.execute("SELECT id FROM users WHERE username = ?", username):
             errors.append("That username is already in use. Choose another one.")
         if len(password) < 8:
             errors.append("Choose a password with at least 8 characters.")
+        elif len(password) > MAX_PASSWORD_LENGTH:
+            errors.append(f"Choose a password with {MAX_PASSWORD_LENGTH} characters or fewer.")
+        if len(confirmation) > MAX_PASSWORD_LENGTH:
+            errors.append(f"The confirmation must be {MAX_PASSWORD_LENGTH} characters or fewer.")
         if password != confirmation:
             errors.append("The passwords do not match. Enter them again.")
 
@@ -616,7 +687,26 @@ def logout():
     session.clear()
     return redirect("/login")
     
-MEDICATION_FORMS = {"tablet", "capsule", "pill", "drops", "syrup", "liquid", "inhaler", "patch", "other"}
+def append_medication_errors(values, errors, stock_current, stock_min):
+    """Server-side limits shared by add and edit; HTML maxlength is only a hint."""
+    if not values["name"]:
+        errors.append("Enter the medication name.")
+    elif len(values["name"]) > MAX_MEDICATION_NAME_LENGTH:
+        errors.append(f"Keep the medication name to {MAX_MEDICATION_NAME_LENGTH} characters or fewer.")
+    if not values["dosage"]:
+        errors.append("Enter the strength, for example 500 mg.")
+    elif len(values["dosage"]) > MAX_DOSAGE_LENGTH:
+        errors.append(f"Keep the strength to {MAX_DOSAGE_LENGTH} characters or fewer.")
+    if values["form"] not in MEDICATION_FORMS:
+        errors.append("Choose a medication form.")
+    if len(values["notes"]) > MAX_NOTES_LENGTH:
+        errors.append(f"Keep the care note to {MAX_NOTES_LENGTH} characters or fewer.")
+    if stock_current is None or stock_current < 0:
+        errors.append("Enter a valid current stock amount (zero or more).")
+    if stock_min is None or stock_min < 0:
+        errors.append("Enter a valid low-stock threshold (zero or more days).")
+
+
 @app.route("/add-medication", methods=["GET", "POST"])
 @login_required
 def add_medication():
@@ -625,6 +715,7 @@ def add_medication():
         "dosage": "",
         "form": "tablet",
         "stock_current": "",
+        "stock_min": "7",
         "schedule_rows": [{"time": "8:00 AM", "quantity": "1", "weekdays": [str(day) for day in range(7)]}],
         "notes": "",
     }
@@ -635,46 +726,27 @@ def add_medication():
             dosage=request.form.get("dosage", "").strip(),
             form=request.form.get("form", "").strip(),
             stock_current=request.form.get("stock_current", "").strip(),
+            stock_min=request.form.get("stock_min", "").strip(),
             notes=request.form.get("notes", "").strip(),
         )
         values["schedule_rows"], parsed_schedules, errors = parse_schedule_form(request.form)
-
-        if not values["name"]:
-            errors.append("Enter the medication name.")
-        if not values["dosage"]:
-            errors.append("Enter the strength, for example 500 mg.")
-        if values["form"] not in MEDICATION_FORMS:
-            errors.append("Choose a medication form.")
-
         stock_current = parse_amount(values["stock_current"])
-        if stock_current is None or stock_current < 0:
-            errors.append("Enter a valid current stock amount (zero or more).")
+        stock_min = parse_amount(values["stock_min"])
+        append_medication_errors(values, errors, stock_current, stock_min)
 
         if errors:
             return render_template("add-medication.html", values=values, errors=errors)
 
-        medication_id = db.execute(
-            """INSERT INTO medications
-               (user_id, name, dosage, form, stock_current, stock_min, notes, active)
-               VALUES (?, ?, ?, ?, ?, 7, ?, 1)""",
+        create_medication_record(
             session["user_id"],
             values["name"],
             values["dosage"],
             values["form"],
-            float(stock_current),
+            stock_current,
+            stock_min,
             values["notes"] or None,
+            parsed_schedules,
         )
-
-        for schedule in parsed_schedules:
-            db.execute(
-                """INSERT INTO schedules (medication_id, time, weekdays, quantity, start_date)
-                   VALUES (?, ?, ?, ?, ?)""",
-                medication_id,
-                schedule["time"],
-                schedule["weekdays"],
-                schedule["quantity"],
-                date.today().isoformat(),
-            )
 
         flash(f"{values['name']} has been added to your medications.", "success")
         return redirect(url_for("medications"))
@@ -686,7 +758,7 @@ def add_medication():
 @login_required
 def edit_medication(medication_id):
     rows = db.execute(
-        """SELECT id, name, dosage, form, stock_current, notes
+        """SELECT id, name, dosage, form, stock_current, stock_min, notes
            FROM medications WHERE id = ? AND user_id = ? AND active = 1""",
         medication_id,
         session["user_id"],
@@ -700,25 +772,26 @@ def edit_medication(medication_id):
     schedules = db.execute(
         """SELECT id, time, quantity, weekdays, start_date
            FROM schedules
-           WHERE medication_id = ? AND (end_date IS NULL OR end_date >= ?)
-           ORDER BY start_date DESC, time""",
+           WHERE medication_id = ? AND start_date <= ?
+             AND (end_date IS NULL OR end_date >= ?)
+           ORDER BY time, id""",
         medication_id,
         today_text,
+        today_text,
     )
-    latest_start = schedules[0]["start_date"] if schedules else None
-    current_schedules = [schedule for schedule in schedules if schedule["start_date"] == latest_start]
     values = {
         "name": medication["name"],
         "dosage": medication["dosage"],
         "form": medication["form"] or "tablet",
         "stock_current": f"{float(medication['stock_current']):g}",
+        "stock_min": f"{float(medication['stock_min']):g}",
         "schedule_rows": [
             {
                 "time": format_time_12h(schedule["time"]),
                 "quantity": f"{float(schedule['quantity']):g}",
                 "weekdays": [day.strip() for day in (schedule["weekdays"] or "").split(",") if day.strip()],
             }
-            for schedule in current_schedules
+            for schedule in schedules
         ] or [{"time": "8:00 AM", "quantity": "1", "weekdays": [str(day) for day in range(7)]}],
         "notes": medication["notes"] or "",
     }
@@ -729,20 +802,32 @@ def edit_medication(medication_id):
             dosage=request.form.get("dosage", "").strip(),
             form=request.form.get("form", "").strip(),
             stock_current=request.form.get("stock_current", "").strip(),
+            stock_min=request.form.get("stock_min", "").strip(),
             notes=request.form.get("notes", "").strip(),
         )
         values["schedule_rows"], parsed_schedules, errors = parse_schedule_form(request.form)
-
-        if not values["name"]:
-            errors.append("Enter the medication name.")
-        if not values["dosage"]:
-            errors.append("Enter the strength, for example 500 mg.")
-        if values["form"] not in MEDICATION_FORMS:
-            errors.append("Choose a medication form.")
-
         stock_current = parse_amount(values["stock_current"])
-        if stock_current is None or stock_current < 0:
-            errors.append("Enter a valid current stock amount (zero or more).")
+        stock_min = parse_amount(values["stock_min"])
+        append_medication_errors(values, errors, stock_current, stock_min)
+
+        if not errors:
+            try:
+                update_medication_record(
+                    medication_id,
+                    session["user_id"],
+                    values["name"],
+                    values["dosage"],
+                    values["form"],
+                    stock_current,
+                    stock_min,
+                    values["notes"] or None,
+                    parsed_schedules,
+                    today=today,
+                )
+            except LookupError:
+                abort(404)
+            except ValueError as error:
+                errors.append(str(error))
 
         if errors:
             return render_template(
@@ -751,89 +836,6 @@ def edit_medication(medication_id):
                 values=values,
                 errors=errors,
             )
-
-        completed_today = db.execute(
-            """SELECT i.status, i.logged_at, i.scheduled_at, i.quantity
-               FROM intakes AS i
-               JOIN schedules AS s ON s.id = i.schedule_id
-               WHERE s.medication_id = ? AND s.start_date <= ?
-                 AND (s.end_date IS NULL OR s.end_date >= ?)
-                 AND substr(i.scheduled_at, 1, 10) = ?
-                 AND i.status IN ('taken', 'skipped')
-               ORDER BY i.scheduled_at""",
-            medication_id,
-            today_text,
-            today_text,
-            today_text,
-        )
-
-        db.execute(
-            """UPDATE medications
-               SET name = ?, dosage = ?, form = ?, stock_current = ?, notes = ?
-               WHERE id = ? AND user_id = ?""",
-            values["name"],
-            values["dosage"],
-            values["form"],
-            float(stock_current),
-            values["notes"] or None,
-            medication_id,
-            session["user_id"],
-        )
-        db.execute(
-            """DELETE FROM intakes
-               WHERE status = 'pending' AND substr(scheduled_at, 1, 10) = ?
-                 AND schedule_id IN (
-                   SELECT id FROM schedules
-                   WHERE medication_id = ? AND start_date <= ?
-                     AND (end_date IS NULL OR end_date >= ?)
-                 )""",
-            today_text,
-            medication_id,
-            today_text,
-            today_text,
-        )
-
-        previous_day = (today - timedelta(days=1)).isoformat()
-        db.execute(
-            """UPDATE schedules SET end_date = ?
-               WHERE medication_id = ? AND start_date <= ?
-                 AND (end_date IS NULL OR end_date >= ?)""",
-            previous_day,
-            medication_id,
-            today_text,
-            today_text,
-        )
-        db.execute(
-            """DELETE FROM schedules
-               WHERE medication_id = ? AND start_date > ?
-                 AND NOT EXISTS (SELECT 1 FROM intakes WHERE intakes.schedule_id = schedules.id)""",
-            medication_id,
-            today_text,
-        )
-
-        today_schedule_index = 0
-        for schedule in parsed_schedules:
-            schedule_id = db.execute(
-                """INSERT INTO schedules (medication_id, time, weekdays, quantity, start_date)
-                   VALUES (?, ?, ?, ?, ?)""",
-                medication_id,
-                schedule["time"],
-                schedule["weekdays"],
-                schedule["quantity"],
-                today_text,
-            )
-            if today.weekday() in schedule["days"]:
-                carried_intake = completed_today[today_schedule_index] if today_schedule_index < len(completed_today) else None
-                today_schedule_index += 1
-                db.execute(
-                    """INSERT INTO intakes (schedule_id, scheduled_at, status, quantity, logged_at)
-                       VALUES (?, ?, ?, ?, ?)""",
-                    schedule_id,
-                    f"{today_text}T{schedule['time']}",
-                    carried_intake["status"] if carried_intake else "pending",
-                    float(carried_intake["quantity"]) if carried_intake else schedule["quantity"],
-                    carried_intake["logged_at"] if carried_intake else None,
-                )
 
         flash(f"{values['name']} has been updated. The new schedule applies today.", "success")
         return redirect(url_for("medications"))

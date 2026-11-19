@@ -1,11 +1,10 @@
-import sqlite3
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 
 from flask import redirect, render_template, session
 
-from init_db import DB
+from init_db import db_transaction
 
 def apology(message, code=400):
     """Render message as an apology to user."""
@@ -57,14 +56,16 @@ def parse_amount(value):
 
 
 def deactivate_medication_record(medication_id, user_id, effective_date=None):
-    """Retire a medication while retaining its schedules and intake history."""
+    """Retire a medication while retaining today's doses and all history.
+
+    Deactivation takes effect tomorrow: today's schedule stays in force so any
+    remaining doses can still be marked until midnight.
+    """
     effective_date = effective_date or date.today()
     effective_text = effective_date.isoformat()
 
     # Soft deactivation keeps source records intact so historical reports can still be rebuilt.
-    with sqlite3.connect(DB) as connection:
-        connection.row_factory = sqlite3.Row
-        connection.execute("BEGIN IMMEDIATE")
+    with db_transaction() as connection:
         medication = connection.execute(
             """SELECT name FROM medications
                WHERE id = ? AND user_id = ? AND active = 1""",
@@ -73,11 +74,19 @@ def deactivate_medication_record(medication_id, user_id, effective_date=None):
         if medication is None:
             raise LookupError
 
-        # End any current or future schedule at retirement; older schedule versions remain unchanged.
+        # Today stays available; the schedule stops at the end of today.
         connection.execute(
             """UPDATE schedules SET end_date = ?
-               WHERE medication_id = ? AND (end_date IS NULL OR end_date >= ?)""",
-            (effective_text, medication_id, effective_text),
+               WHERE medication_id = ? AND start_date <= ?
+                 AND (end_date IS NULL OR end_date >= ?)""",
+            (effective_text, medication_id, effective_text, effective_text),
+        )
+        # A future schedule that never became active can be removed safely.
+        connection.execute(
+            """DELETE FROM schedules
+               WHERE medication_id = ? AND start_date > ?
+                 AND NOT EXISTS (SELECT 1 FROM intakes WHERE intakes.schedule_id = schedules.id)""",
+            (medication_id, effective_text),
         )
         connection.execute(
             """UPDATE medications SET active = 0
@@ -195,6 +204,267 @@ def parse_schedule_form(form):
 
     return display_rows, parsed_rows, errors
 
+
+def _normalize_weekdays(value):
+    try:
+        days = sorted({
+            int(part.strip())
+            for part in str(value or "").split(",")
+            if part.strip().isdigit() and 0 <= int(part.strip()) <= 6
+        })
+    except (AttributeError, ValueError):
+        days = []
+    return ",".join(str(day) for day in days)
+
+
+def _schedule_key(time_value, quantity):
+    return (str(time_value)[:5], round(float(quantity), 6))
+
+
+def _insert_schedule(connection, medication_id, schedule, start_date):
+    cursor = connection.execute(
+        """INSERT INTO schedules (medication_id, time, weekdays, quantity, start_date)
+           VALUES (?, ?, ?, ?, ?)""",
+        (
+            medication_id,
+            schedule["time"],
+            schedule["weekdays"],
+            schedule["quantity"],
+            start_date.isoformat(),
+        ),
+    )
+    return cursor.lastrowid
+
+
+def _ensure_schedule_intake(connection, schedule_id, schedule, today):
+    if today.weekday() not in schedule["days"]:
+        return
+    scheduled_at = f"{today.isoformat()}T{schedule['time']}"
+    connection.execute(
+        """INSERT OR IGNORE INTO intakes (schedule_id, scheduled_at, status, quantity)
+           VALUES (?, ?, 'pending', ?)""",
+        (schedule_id, scheduled_at, schedule["quantity"]),
+    )
+    connection.execute(
+        """UPDATE intakes SET quantity = ?
+           WHERE schedule_id = ? AND substr(scheduled_at, 1, 10) = ?
+             AND status = 'pending'""",
+        (schedule["quantity"], schedule_id, today.isoformat()),
+    )
+
+
+def _close_or_remove_schedule(connection, schedule, today):
+    """Retire a schedule without leaving dead date ranges behind."""
+    start_date = date.fromisoformat(str(schedule["start_date"])[:10])
+    if start_date < today:
+        connection.execute(
+            "UPDATE schedules SET end_date = ? WHERE id = ?",
+            ((today - timedelta(days=1)).isoformat(), schedule["id"]),
+        )
+        return
+
+    # The schedule never existed before today, so it can go away entirely.
+    connection.execute("DELETE FROM intakes WHERE schedule_id = ?", (schedule["id"],))
+    connection.execute("DELETE FROM schedules WHERE id = ?", (schedule["id"],))
+
+
+def _today_intakes_by_schedule(connection, schedule_ids, today_text):
+    if not schedule_ids:
+        return {}
+    placeholders = ",".join("?" for _ in schedule_ids)
+    rows = connection.execute(
+        f"""SELECT id, schedule_id, status, quantity
+            FROM intakes
+            WHERE schedule_id IN ({placeholders})
+              AND substr(scheduled_at, 1, 10) = ?""",
+        (*schedule_ids, today_text),
+    ).fetchall()
+    by_schedule = {}
+    for row in rows:
+        by_schedule.setdefault(row["schedule_id"], []).append(row)
+    return by_schedule
+
+
+def _reconcile_schedules(connection, medication_id, parsed_schedules, today):
+    """Reconcile today's schedules by time and quantity, never by row position.
+
+    Identical rows are reused, changed rows become new versions, and an intake
+    already logged today is never moved to another time. If such a dose would
+    disappear, a ValueError tells the user to undo it first.
+    """
+    today_text = today.isoformat()
+    current_rows = connection.execute(
+        """SELECT id, time, quantity, weekdays, start_date
+           FROM schedules
+           WHERE medication_id = ? AND start_date <= ?
+             AND (end_date IS NULL OR end_date >= ?)
+           ORDER BY time, id""",
+        (medication_id, today_text, today_text),
+    ).fetchall()
+    current = []
+    for row in current_rows:
+        schedule = dict(row)
+        schedule["weekdays"] = _normalize_weekdays(schedule["weekdays"])
+        schedule["key"] = _schedule_key(schedule["time"], schedule["quantity"])
+        current.append(schedule)
+
+    today_intakes = _today_intakes_by_schedule(
+        connection,
+        [schedule["id"] for schedule in current],
+        today_text,
+    )
+    used_ids = set()
+    blocked_times = []
+
+    for desired in parsed_schedules:
+        desired["weekdays"] = _normalize_weekdays(desired["weekdays"])
+        desired_key = _schedule_key(desired["time"], desired["quantity"])
+        exact_match = next(
+            (
+                schedule
+                for schedule in current
+                if schedule["id"] not in used_ids
+                and schedule["key"] == desired_key
+                and schedule["weekdays"] == desired["weekdays"]
+            ),
+            None,
+        )
+        matched = exact_match or next(
+            (
+                schedule
+                for schedule in current
+                if schedule["id"] not in used_ids and schedule["key"] == desired_key
+            ),
+            None,
+        )
+
+        if matched is None:
+            schedule_id = _insert_schedule(connection, medication_id, desired, today)
+            _ensure_schedule_intake(connection, schedule_id, desired, today)
+            continue
+
+        used_ids.add(matched["id"])
+        intakes_today = today_intakes.get(matched["id"], [])
+        completed_today = [
+            intake for intake in intakes_today if intake["status"] in {"taken", "skipped"}
+        ]
+        today_is_scheduled = today.weekday() in desired["days"]
+
+        if exact_match is not None:
+            _ensure_schedule_intake(connection, matched["id"], desired, today)
+            continue
+
+        # Same time and amount, but different weekdays: start a new version.
+        if completed_today and not today_is_scheduled:
+            blocked_times.append(format_time_12h(desired["time"]))
+            continue
+
+        schedule_id = _insert_schedule(connection, medication_id, desired, today)
+        if today_is_scheduled and intakes_today:
+            connection.execute(
+                """UPDATE intakes SET schedule_id = ?
+                   WHERE schedule_id = ? AND substr(scheduled_at, 1, 10) = ?""",
+                (schedule_id, matched["id"], today_text),
+            )
+        else:
+            connection.execute(
+                """DELETE FROM intakes
+                   WHERE schedule_id = ? AND substr(scheduled_at, 1, 10) = ?
+                     AND status = 'pending'""",
+                (matched["id"], today_text),
+            )
+        _close_or_remove_schedule(connection, matched, today)
+        _ensure_schedule_intake(connection, schedule_id, desired, today)
+
+    for schedule in current:
+        if schedule["id"] in used_ids:
+            continue
+        intakes_today = today_intakes.get(schedule["id"], [])
+        completed_today = [
+            intake for intake in intakes_today if intake["status"] in {"taken", "skipped"}
+        ]
+        if completed_today:
+            blocked_times.append(format_time_12h(schedule["time"]))
+            continue
+        connection.execute(
+            """DELETE FROM intakes
+               WHERE schedule_id = ? AND substr(scheduled_at, 1, 10) = ?""",
+            (schedule["id"], today_text),
+        )
+        _close_or_remove_schedule(connection, schedule, today)
+
+    if blocked_times:
+        unique_times = ", ".join(sorted(set(blocked_times)))
+        raise ValueError(
+            "This change removes or changes a dose already logged today "
+            f"({unique_times}). Undo it on Today first, then save the schedule again."
+        )
+
+
+def create_medication_record(
+    user_id,
+    name,
+    dosage,
+    form,
+    stock_current,
+    stock_min,
+    notes,
+    parsed_schedules,
+    start_date=None,
+):
+    """Create a medication and all of its schedules in one transaction."""
+    start_date = start_date or date.today()
+    with db_transaction() as connection:
+        cursor = connection.execute(
+            """INSERT INTO medications
+                   (user_id, name, dosage, form, stock_current, stock_min, notes, active)
+               VALUES (?, ?, ?, ?, ?, ?, ?, 1)""",
+            (user_id, name, dosage, form, float(stock_current), float(stock_min), notes),
+        )
+        medication_id = cursor.lastrowid
+        for schedule in parsed_schedules:
+            _insert_schedule(connection, medication_id, schedule, start_date)
+        return medication_id
+
+
+def update_medication_record(
+    medication_id,
+    user_id,
+    name,
+    dosage,
+    form,
+    stock_current,
+    stock_min,
+    notes,
+    parsed_schedules,
+    today=None,
+):
+    """Update a medication and reconcile its schedule in one transaction."""
+    today = today or date.today()
+    with db_transaction() as connection:
+        medication = connection.execute(
+            "SELECT id FROM medications WHERE id = ? AND user_id = ? AND active = 1",
+            (medication_id, user_id),
+        ).fetchone()
+        if medication is None:
+            raise LookupError
+
+        connection.execute(
+            """UPDATE medications
+               SET name = ?, dosage = ?, form = ?, stock_current = ?, stock_min = ?, notes = ?
+               WHERE id = ? AND user_id = ?""",
+            (
+                name,
+                dosage,
+                form,
+                float(stock_current),
+                float(stock_min),
+                notes,
+                medication_id,
+                user_id,
+            ),
+        )
+        _reconcile_schedules(connection, medication_id, parsed_schedules, today)
 # Dosely intake logic, extracted from app.py and adapted to use one
 # SQLite transaction for the intake status and medication stock update.
 def set_intake_status(intake_id, user_id, requested_status):
@@ -203,17 +473,17 @@ def set_intake_status(intake_id, user_id, requested_status):
     Raises LookupError (not found / not yours) or ValueError (rule broken).
     Returns the medication name.
     """
-    with sqlite3.connect(str(DB)) as connection:
-        connection.row_factory = sqlite3.Row
-        connection.execute("BEGIN IMMEDIATE")
+    today_text = date.today().isoformat()
+    with db_transaction() as connection:
         intake = connection.execute(
-            """SELECT i.status, i.quantity, i.scheduled_at,
+            """SELECT i.status, i.quantity, i.stock_deducted, i.scheduled_at,
                       m.id AS medication_id, m.name
                FROM intakes AS i
                JOIN schedules AS s ON s.id = i.schedule_id
                JOIN medications AS m ON m.id = s.medication_id
-               WHERE i.id = ? AND m.user_id = ? AND m.active = 1""",
-            (intake_id, user_id),
+               WHERE i.id = ? AND m.user_id = ?
+                 AND s.start_date <= ? AND (s.end_date IS NULL OR s.end_date >= ?)""",
+            (intake_id, user_id, today_text, today_text),
         ).fetchone()
         if intake is None:
             raise LookupError
@@ -223,28 +493,41 @@ def set_intake_status(intake_id, user_id, requested_status):
             return intake["name"]
 
         now = datetime.now()
-        if intake["scheduled_at"][:10] != now.date().isoformat():
+        if intake["scheduled_at"][:10] != today_text:
             raise ValueError("Only today's doses can be changed.")
 
         quantity = float(intake["quantity"])
+        previous_deducted = float(intake["stock_deducted"] or 0)
         logged_at = now.isoformat(timespec="minutes") if requested_status != "pending" else None
+        deducted = 0.0
+
+        # Returning to pending/skipped restores exactly what this dose removed.
+        if previous_status == "taken" and previous_deducted:
+            connection.execute(
+                "UPDATE medications SET stock_current = stock_current + ? WHERE id = ? AND user_id = ?",
+                (previous_deducted, intake["medication_id"], user_id),
+            )
+
+        if requested_status == "taken":
+            stock_row = connection.execute(
+                "SELECT stock_current FROM medications WHERE id = ? AND user_id = ?",
+                (intake["medication_id"], user_id),
+            ).fetchone()
+            stock_current = float(stock_row["stock_current"]) if stock_row else 0.0
+            deducted = min(quantity, max(0.0, stock_current))
+            connection.execute(
+                "UPDATE medications SET stock_current = stock_current - ? WHERE id = ? AND user_id = ?",
+                (deducted, intake["medication_id"], user_id),
+            )
+
         changed = connection.execute(
-            "UPDATE intakes SET status = ?, logged_at = ? WHERE id = ? AND status = ?",
-            (requested_status, logged_at, intake_id, previous_status),
+            """UPDATE intakes
+               SET status = ?, logged_at = ?, stock_deducted = ?
+               WHERE id = ? AND status = ?""",
+            (requested_status, logged_at, deducted, intake_id, previous_status),
         )
         if changed.rowcount == 0:
             raise ValueError("This dose was just updated. Please refresh.")
-
-        if previous_status == "taken":
-            connection.execute(
-                "UPDATE medications SET stock_current = stock_current + ? WHERE id = ? AND user_id = ?",
-                (quantity, intake["medication_id"], user_id),
-            )
-        elif requested_status == "taken":
-            connection.execute(
-                "UPDATE medications SET stock_current = MAX(0, stock_current - ?) WHERE id = ? AND user_id = ?",
-                (quantity, intake["medication_id"], user_id),
-            )
 
         return intake["name"]
 
@@ -258,9 +541,12 @@ def get_intake_view(db, intake_id, user_id):
            FROM intakes AS i
            JOIN schedules AS s ON s.id = i.schedule_id
            JOIN medications AS m ON m.id = s.medication_id
-           WHERE i.id = ? AND m.user_id = ? AND m.active = 1""",
+           WHERE i.id = ? AND m.user_id = ?
+             AND s.start_date <= ? AND (s.end_date IS NULL OR s.end_date >= ?)""",
         intake_id,
         user_id,
+        date.today().isoformat(),
+        date.today().isoformat(),
     )
     if not rows:
         raise LookupError
@@ -280,6 +566,68 @@ def get_intake_view(db, intake_id, user_id):
     return intake, medication
 
 
+def get_low_stock_medications(db, user_id, today=None):
+    """Return active medications whose remaining days are below their threshold.
+
+    Shares the same definition as the Medications page: average daily use is
+    calculated from the schedules in force today, weighted by weekdays.
+    """
+    today = today or date.today()
+    today_text = today.isoformat()
+
+    medications = db.execute(
+        """SELECT id, name, form, stock_current, stock_min
+           FROM medications
+           WHERE user_id = ? AND active = 1
+           ORDER BY name COLLATE NOCASE""",
+        user_id,
+    )
+    if not medications:
+        return []
+
+    schedule_rows = db.execute(
+        """SELECT s.medication_id, s.quantity, s.weekdays
+           FROM schedules AS s
+           JOIN medications AS m ON m.id = s.medication_id
+           WHERE m.user_id = ? AND m.active = 1
+             AND s.start_date <= ? AND (s.end_date IS NULL OR s.end_date >= ?)""",
+        user_id,
+        today_text,
+        today_text,
+    )
+    daily_quantity_by_medication = {}
+    for schedule in schedule_rows:
+        weekdays = _normalize_weekdays(schedule["weekdays"])
+        days_count = len(weekdays.split(",")) if weekdays else 0
+        medication_id = schedule["medication_id"]
+        daily_quantity_by_medication[medication_id] = (
+            daily_quantity_by_medication.get(medication_id, 0.0)
+            + float(schedule["quantity"]) * days_count / 7
+        )
+
+    low_stock = []
+    for medication in medications:
+        daily_quantity = daily_quantity_by_medication.get(medication["id"], 0.0)
+        if daily_quantity <= 0:
+            continue
+
+        days_left = max(0.0, float(medication["stock_current"])) / daily_quantity
+        stock_min = float(medication["stock_min"] or 0)
+        if days_left >= stock_min:
+            continue
+
+        unit = medication["form"] or "dose"
+        medication["days_left"] = days_left
+        medication["days_left_label"] = f"{round(days_left, 1):g} days"
+        medication["stock_min_label"] = f"{stock_min:g}"
+        medication["unit_label"] = unit
+        medication["unit_plural_label"] = unit if unit.endswith("s") else f"{unit}s"
+        low_stock.append(medication)
+
+    low_stock.sort(key=lambda medication: (medication["days_left"], medication["name"].casefold()))
+    return low_stock
+
+
 # Dosely report calculations, adapted to the versioned schedule and
 # intake tables. Missing overdue intake rows are calculated here and never saved.
 def build_adherence_report(db, user_id, start_date, end_date, now=None):
@@ -291,7 +639,7 @@ def build_adherence_report(db, user_id, start_date, end_date, now=None):
     weekday_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
     medications = db.execute(
-        """SELECT id, name, dosage, form, stock_current, active
+        """SELECT id, name, dosage, form, stock_current, stock_min, active
            FROM medications AS medication
            WHERE user_id = ?
              AND (
@@ -386,15 +734,17 @@ def build_adherence_report(db, user_id, start_date, end_date, now=None):
 
     for medication_id, medication in medications_by_id.items():
         daily_quantity = daily_quantity_by_medication[medication_id]
+        stock_min = float(medication["stock_min"] or 0)
+        medication["stock_min_label"] = f"{stock_min:g}"
         medication["days_left"] = (
             round(max(0.0, float(medication["stock_current"])) / daily_quantity, 1)
             if daily_quantity > 0
             else None
         )
-        # Dosely's default low-stock indicator is fewer than seven scheduled days remaining.
+        # Each medication can define its own low-stock threshold, in days.
         medication["stock_status"] = (
             "Discontinued" if not medication["active"]
-            else "Stock low" if medication["days_left"] is not None and medication["days_left"] < 7
+            else "Stock low" if medication["days_left"] is not None and medication["days_left"] < stock_min
             else "Stock OK" if medication["days_left"] is not None
             else "Not calculated"
         )

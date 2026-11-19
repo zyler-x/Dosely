@@ -46,7 +46,7 @@
             <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-500" aria-hidden="true">
               <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.8" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
             </span>
-            <input class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white py-3 pl-11 pr-4 text-lg text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-sky-800 focus:ring-4 focus:ring-sky-700/15" id="username" name="username" type="text" value="{{ username|default('', true) }}" placeholder="Enter your username" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus />
+            <input class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white py-3 pl-11 pr-4 text-lg text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-sky-800 focus:ring-4 focus:ring-sky-700/15" id="username" name="username" type="text" value="{{ username|default('', true) }}" maxlength="32" placeholder="Enter your username" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus />
           </div>
         </div>
         <div>
@@ -55,7 +55,7 @@
             <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-500" aria-hidden="true">
               <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none"><rect x="5" y="10" width="14" height="11" rx="2" stroke="currentColor" stroke-width="1.8" /><path d="M8 10V7a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
             </span>
-            <input class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white py-3 pl-11 pr-4 text-lg text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-sky-800 focus:ring-4 focus:ring-sky-700/15" id="password" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required />
+            <input class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white py-3 pl-11 pr-4 text-lg text-slate-900 shadow-sm outline-none transition placeholder:text-slate-500 focus:border-sky-800 focus:ring-4 focus:ring-sky-700/15" id="password" name="password" type="password" maxlength="128" placeholder="Enter your password" autocomplete="current-password" required />
           </div>
         </div>
         <button class="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-sky-900 px-5 py-3.5 text-lg font-semibold text-white shadow-lg shadow-sky-900/15 transition hover:bg-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/25 active:translate-y-px" type="submit">
@@ -63,7 +63,7 @@
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
       </form>
-      <p class="mt-8 text-center text-base leading-7 text-slate-700">Need help signing in? Ask the person who manages your account.</p>
+      <p class="mt-8 text-center text-base leading-7 text-slate-700">Don't have an account yet? <a href="{{ url_for('register') }}" class="font-semibold text-sky-900 hover:text-sky-800">Create one</a>.</p>
     </div>
   </div>
 </section>

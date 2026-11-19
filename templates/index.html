@@ -13,25 +13,42 @@
     <a href="{{ url_for('medications') }}" class="inline-flex min-h-14 w-fit shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white px-6 text-lg font-semibold text-slate-950 shadow-sm hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-sky-700/25">Medications</a>
   </header>
 
-  <section class="mb-8 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="progress-title" data-progress-summary data-total="{{ total_quantity_label }}" data-taken="{{ taken_quantity_label }}" data-skipped="{{ skipped_quantity_label }}" data-remaining="{{ remaining_quantity_label }}">
+  <section class="mb-8 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="progress-title" data-progress-summary data-total="{{ total_doses }}" data-taken="{{ taken_doses }}" data-skipped="{{ skipped_doses }}" data-remaining="{{ remaining_doses }}" data-unit-total="{{ total_quantity_label }}" data-unit-taken="{{ taken_quantity_label }}" data-unit-skipped="{{ skipped_quantity_label }}" data-unit-remaining="{{ remaining_quantity_label }}">
     <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h2 id="progress-title" class="text-xl font-bold text-slate-950 sm:text-2xl">Your progress today</h2>
-        <p class="mt-1 text-base leading-7 text-slate-700" data-progress-description>{{ completed_quantity_label }} of {{ total_quantity_label }} scheduled units logged</p>
+        <p class="mt-1 text-base leading-7 text-slate-700" data-progress-description>{{ completed_doses }} of {{ total_doses }} scheduled doses logged</p>
+        <p class="mt-1 text-base leading-7 text-slate-600" data-progress-unit-description>{{ completed_quantity_label }} of {{ total_quantity_label }} scheduled units logged</p>
       </div>
       <p class="text-3xl font-bold tabular-nums text-sky-950" data-progress-percent aria-hidden="true">{{ progress }}%</p>
     </div>
-    <progress class="medication-progress" max="100" value="{{ progress }}" aria-label="Today's medication doses completed" aria-valuetext="{{ progress }} percent of scheduled doses completed">{{ progress }}%</progress>
+    <progress class="medication-progress" max="100" value="{{ progress }}" aria-label="Today's medication doses logged" aria-valuetext="{{ progress }} percent of scheduled doses logged">{{ progress }}%</progress>
     <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-base font-medium text-slate-700">
-      <p><span class="font-bold text-slate-950">Taken:</span> <span data-progress-taken>{{ taken_quantity_label }}</span></p>
-      <p><span class="font-bold text-slate-950">Still to take:</span> <span data-progress-remaining>{{ remaining_quantity_label }}</span></p>
-      <p><span class="font-bold text-slate-950">Skipped:</span> <span data-progress-skipped>{{ skipped_quantity_label }}</span></p>
+      <p><span class="font-bold text-slate-950">Taken:</span> <span data-progress-taken>{{ taken_doses }}</span> doses</p>
+      <p><span class="font-bold text-slate-950">Still to take:</span> <span data-progress-remaining>{{ remaining_doses }}</span> doses</p>
+      <p><span class="font-bold text-slate-950">Skipped:</span> <span data-progress-skipped>{{ skipped_doses }}</span> doses</p>
     </div>
   </section>
 
   <aside id="overdue-summary" data-overdue-count="{{ overdue_count }}" class="mb-6 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-base leading-7 text-amber-950" role="status" aria-live="polite" aria-atomic="true" {% if not overdue_count %}hidden{% endif %}>
     <p><strong>Overdue doses: <span data-overdue-number>{{ overdue_count }}</span>.</strong> Their scheduled time has passed and no status is recorded yet.</p>
   </aside>
+
+  {% if low_stock %}
+  <aside class="mb-6 rounded-2xl border-2 border-amber-500 bg-amber-50 p-5 shadow-sm sm:p-6" role="status" aria-live="polite" aria-labelledby="today-stock-alert-title">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div class="min-w-0">
+        <h2 id="today-stock-alert-title" class="text-xl font-bold text-amber-950 sm:text-2xl">Medication running low</h2>
+        <ul class="mt-2 space-y-1 text-base font-semibold text-amber-950">
+          {% for medication in low_stock %}
+          <li>{{ medication.name }} <span class="font-normal">· {{ medication.days_left_label }} left</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+      <a href="{{ url_for('medications') }}" class="inline-flex min-h-12 w-fit shrink-0 items-center justify-center rounded-xl border-2 border-amber-800 bg-white px-5 text-base font-bold text-amber-950 hover:bg-amber-100 focus:outline-none focus:ring-4 focus:ring-amber-700/25">Review medications</a>
+    </div>
+  </aside>
+  {% endif %}
 
   <section aria-labelledby="today-doses-title">
     <div class="mb-4">

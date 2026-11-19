@@ -33,11 +33,11 @@
           <div class="grid gap-5 sm:grid-cols-2">
             <div class="sm:col-span-2">
               <label for="name" class="mb-2 block text-base font-semibold text-slate-950">Medication name</label>
-              <input id="name" name="name" type="text" autocomplete="off" value="{{ values.name }}" required autofocus class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm placeholder:text-slate-500 focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" placeholder="For example, medicine name" />
+              <input id="name" name="name" type="text" autocomplete="off" value="{{ values.name }}" maxlength="120" required autofocus class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm placeholder:text-slate-500 focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" placeholder="For example, medicine name" />
             </div>
             <div>
               <label for="dosage" class="mb-2 block text-base font-semibold text-slate-950">Strength per unit</label>
-              <input id="dosage" name="dosage" type="text" value="{{ values.dosage }}" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm placeholder:text-slate-500 focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" placeholder="For example, 500 mg" />
+              <input id="dosage" name="dosage" type="text" value="{{ values.dosage }}" maxlength="60" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm placeholder:text-slate-500 focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" placeholder="For example, 500 mg" />
             </div>
             <div>
               <label for="form" class="mb-2 block text-base font-semibold text-slate-950">Medicine form</label>
@@ -57,6 +57,11 @@
               <label for="stock_current" class="mb-2 block text-base font-semibold text-slate-950">Amount currently in stock</label>
               <input id="stock_current" name="stock_current" type="number" min="0" step="any" inputmode="decimal" value="{{ values.stock_current }}" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm placeholder:text-slate-500 focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" placeholder="For example, 30" />
               <p class="mt-2 text-base leading-6 text-slate-700">Count the units using the same form you selected above.</p>
+            </div>
+            <div>
+              <label for="stock_min" class="mb-2 block text-base font-semibold text-slate-950">Low-stock alert (days)</label>
+              <input id="stock_min" name="stock_min" type="number" min="0" step="any" inputmode="decimal" value="{{ values.stock_min }}" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm placeholder:text-slate-500 focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" placeholder="For example, 7" />
+              <p class="mt-2 text-base leading-6 text-slate-700">Warn when fewer days of doses remain than this number.</p>
             </div>
           </div>
         </fieldset>

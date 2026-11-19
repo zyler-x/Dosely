@@ -1,107 +1,111 @@
 # Dosely
 
-Dosely is a medication schedule and adherence tracker built with Flask. It helps people keep an up-to-date medication list, record scheduled doses, monitor available stock, and prepare a clear report to share with a healthcare professional.
+Dosely is a small medication tracker built with Flask. It keeps your medication list in order, schedules doses by time and weekday, tracks how much you have left, and makes a simple report for appointments.
 
-> Dosely records information entered by the user. It does not diagnose, interpret health information, or replace advice from a doctor or pharmacist.
+It's deliberately small: no push notifications, no extra dashboards, no analytics. Just your routine, your stock, and a report you can print.
 
-## Features
+> Dosely only records what you enter. It doesn't diagnose, interpret health information, or replace your doctor or pharmacist.
 
-- Create an account and keep each user's medication information separate.
-- Add, edit, deactivate, and restock medications. Deactivation removes a medication from active schedules while preserving its records for historical reports.
-- Record medication strength, form, stock, care instructions, and dose schedules by time and weekday.
-- Mark a scheduled dose as **Taken** or **Skipped**, or undo the entry.
-- See daily progress and alerts for medications with fewer than seven scheduled days of stock remaining.
-- Review adherence by date range, medication, day, and time of day.
-- Calculate overdue doses without a recorded status as **Unlogged**; future doses are excluded until they are due.
-- Export recurring medication reminders as an iCalendar (`.ics`) file.
-- Print a compact medication report to bring to a medical appointment.
+## What it does
 
-## Tech stack
+- Shows today's doses and lets you mark them as taken or skipped.
+- Tracks stock and warns you when a medication is running low.
+- Supports multiple schedules per medication, each with its own time, weekdays, and quantity.
+- Builds adherence reports by medication, day, and time of day.
+- Exports reminders as an `.ics` file for your calendar.
+- Prints a clean report to take to an appointment.
+- Works on phones and with a keyboard.
 
-- **Backend:** Python, Flask, Flask-Session, Flask-WTF, CS50 SQL
-- **Database:** SQLite
-- **Frontend:** Jinja templates, Tailwind CSS 4, Flowbite, and vanilla JavaScript
-- **Time picker:** Flatpickr
-- **Typography:** Atkinson Hyperlegible Next, with a system font fallback
+## Using it
 
-Python package versions are pinned in `requirements.txt`. Tailwind dependencies are managed by npm in `package.json`. Flowbite and Flatpickr are loaded from jsDelivr, and the font is loaded from Google Fonts.
+1. Create an account.
+2. Add a medication with its strength, form, current stock, and one or more schedules.
+3. Open **Today** and mark each dose as taken or skipped.
+4. Check **Medications** to refill stock or deactivate something you no longer take.
+5. Use **Report** to pick a date range, review adherence, and print it.
 
-## Requirements
+## Getting started
 
-- Python 3.14.6 (the version used by the project's current virtual environment)
-- Node.js and npm
-- An internet connection for the Flowbite, Flatpickr, and Google Fonts CDN assets
+You'll need Python 3.12+ and Node.js 20+. Flowbite, Flatpickr, and the font load from CDNs, so keep an internet connection for the full UI.
 
-## Run locally
+```sh
+git clone https://github.com/zyler-x/Dosely.git
+cd Dosely
+```
 
-Clone the repository and open a terminal in the project directory.
-
-Create and activate a virtual environment:
+On Windows (PowerShell):
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-```
-
-On macOS or Linux, activate it with:
-
-```sh
-source .venv/bin/activate
-```
-
-Install the Python and frontend dependencies, then initialize the local database:
-
-```sh
 python -m pip install -r requirements.txt
 npm install
 python init_db.py
 ```
 
-The app also initializes the database automatically when the configured database file does not exist.
+On macOS or Linux:
 
-Start the Tailwind CSS watcher in one terminal. It generates `static/css/output.css` from `assets/input.css` and the templates:
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+npm install
+python init_db.py
+```
+
+`init_db.py` is optional: the app creates the database on first run if it's missing.
+
+Start the Tailwind watcher in one terminal:
 
 ```sh
 npm run css:watch
 ```
 
-In a second terminal, activate the virtual environment, set a development secret key, and start Flask.
-In PowerShell:
+In another terminal, set a secret key and run the app.
+
+PowerShell:
 
 ```powershell
 $env:SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"
 flask --app app run --debug
 ```
 
-On macOS or Linux:
+macOS or Linux:
 
 ```sh
 export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
 flask --app app run --debug
 ```
 
-Open <http://127.0.0.1:5000>, create an account, and add a medication to get started.
+Open <http://127.0.0.1:5000>, create an account, and add a medication.
 
 ## Configuration
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
-| `SECRET_KEY` | Signs sessions and protects Flask-WTF CSRF tokens. Set a private, randomly generated value. | Development-only fallback in `app.py` |
-| `PILLBOX_DB` | SQLite database file path. Its parent directory must already exist. | `pillbox.db` in the project directory |
+| `SECRET_KEY` | Signs sessions and CSRF tokens | Insecure development fallback |
+| `PILLBOX_DB` | SQLite database file path | `pillbox.db` in the project directory |
 
-The default secret key is only for local development. Set `SECRET_KEY` before deploying the app. Database files and Flask filesystem sessions are excluded from Git by `.gitignore`.
+The fallback secret is for local development only.
 
 ## Project layout
 
 ```text
-app.py                 Flask routes and request handling
-helpers.py             Schedule, intake, and report helpers
-init_db.py             Local database initialization
-schema.sql             SQLite schema
-templates/             Jinja pages and reusable components
-static/css/app.css     Shared styles and print rules
-static/js/             Dashboard and report interactions
-assets/input.css       Tailwind CSS entry point
+app.py            Routes, accounts, and the calendar export
+helpers.py        Schedule parsing, intake updates, and reports
+init_db.py        Database setup
+templates/        Jinja pages and shared partials
+static/           Compiled CSS, JavaScript, and images
+schema.sql        SQLite tables
+assets/input.css  Tailwind entry point
 ```
 
-The adherence report is descriptive. It presents recorded and calculated dose counts without suggesting causes or treatment changes.
+## Notes
+
+- **Styles not updating?** Rebuild `static/css/output.css` or keep `npm run css:watch` running.
+- **Menu or time picker not working?** They need the CDN assets, so check your connection.
+- **Starting over?** Delete `pillbox.db` and `flask_session/`; the database is recreated on the next run.
+- Passwords are hashed, forms are CSRF-protected, and everything stays on your machine. Set a real `SECRET_KEY` before putting it online.
+- Made with Flask, SQLite, Jinja, Tailwind CSS 4, Flowbite, Flatpickr, and plain JavaScript.
+
+That's it. Dosely doesn't tell you what to take—it just helps you keep the record straight.

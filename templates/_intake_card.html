@@ -1,5 +1,5 @@
 <!--Dosely dose card, adapted from the daily schedule data so Fetch can replace a complete dose card without a reload. -->
-<article id="intake-{{ intake.id }}" data-intake-card data-status="{{ intake.status }}" data-quantity="{{ intake.quantity }}" data-is-overdue="{{ 'true' if intake.is_overdue else 'false' }}" data-medication-name="{{ intake.medication_name }}" data-time-label="{{ intake.time_label }}" class="rounded-3xl border-2 bg-white p-5 shadow-sm sm:p-6 {% if intake.is_overdue %}border-rose-300{% else %}border-slate-200{% endif %}">
+<article id="intake-{{ intake.id }}" data-intake-card data-status="{{ intake.status }}" data-quantity="{{ intake.quantity }}" data-scheduled-at="{{ intake.scheduled_at }}" data-is-overdue="{{ 'true' if intake.is_overdue else 'false' }}" data-medication-name="{{ intake.medication_name }}" data-time-label="{{ intake.time_label }}" class="rounded-3xl border-2 bg-white p-5 shadow-sm sm:p-6 {% if intake.is_overdue %}border-rose-300{% else %}border-slate-200{% endif %}">
   <div class="grid gap-4 sm:grid-cols-[8rem_minmax(0,1fr)] lg:grid-cols-[8rem_minmax(0,1fr)_14rem] lg:gap-6">
     <div>
       <p class="text-2xl font-bold tabular-nums text-sky-950 sm:text-3xl">{{ intake.time_label }}</p>
@@ -10,13 +10,13 @@
       <div class="flex flex-wrap items-center gap-2">
         <h3 class="break-words text-xl font-bold text-slate-950">{{ intake.medication_name }}</h3>
         {% if intake.status == 'taken' %}
-        <span class="rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-950">Taken</span>
+        <span data-status-badge class="rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-950">Taken</span>
         {% elif intake.status == 'skipped' %}
-        <span class="rounded-full bg-amber-100 px-3 py-1 text-sm font-bold text-amber-950">Skipped</span>
+        <span data-status-badge class="rounded-full bg-amber-100 px-3 py-1 text-sm font-bold text-amber-950">Skipped</span>
         {% elif intake.is_overdue %}
-        <span class="rounded-full bg-rose-100 px-3 py-1 text-sm font-bold text-rose-950">Not logged</span>
+        <span data-status-badge class="rounded-full bg-rose-100 px-3 py-1 text-sm font-bold text-rose-950">Not logged</span>
         {% else %}
-        <span class="rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-800">Due</span>
+        <span data-status-badge class="rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-800">Due</span>
         {% endif %}
       </div>
       <p class="mt-1 text-base leading-6 text-slate-700">{{ intake.dosage }}{% if intake.form %} · {{ intake.form|capitalize }}{% endif %}</p>

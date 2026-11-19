@@ -24,20 +24,20 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
       <div>
         <label for="name" class="mb-2 block text-base font-semibold text-slate-900">Your name</label>
-        <input class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3 text-lg text-slate-900 shadow-sm outline-none placeholder:text-slate-500 focus:border-sky-800 focus:ring-4 focus:ring-sky-700/15" id="name" name="name" type="text" value="{{ name|default('', true) }}" autocomplete="name" required autofocus />
+        <input class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3 text-lg text-slate-900 shadow-sm outline-none placeholder:text-slate-500 focus:border-sky-800 focus:ring-4 focus:ring-sky-700/15" id="name" name="name" type="text" value="{{ name|default('', true) }}" maxlength="120" autocomplete="name" required autofocus />
       </div>
       <div>
         <label for="username" class="mb-2 block text-base font-semibold text-slate-900">Username</label>
-        <input class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3 text-lg text-slate-900 shadow-sm outline-none placeholder:text-slate-500 focus:border-sky-800 focus:ring-4 focus:ring-sky-700/15" id="username" name="username" type="text" value="{{ username|default('', true) }}" autocomplete="username" autocapitalize="none" spellcheck="false" required />
+        <input class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3 text-lg text-slate-900 shadow-sm outline-none placeholder:text-slate-500 focus:border-sky-800 focus:ring-4 focus:ring-sky-700/15" id="username" name="username" type="text" value="{{ username|default('', true) }}" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" required />
       </div>
       <div>
         <label for="password" class="mb-2 block text-base font-semibold text-slate-900">Password</label>
-        <p id="password-help" class="mb-2 text-base text-slate-700">Use at least 8 characters.</p>
-        <input class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3 text-lg text-slate-900 shadow-sm outline-none placeholder:text-slate-500 focus:border-sky-800 focus:ring-4 focus:ring-sky-700/15" id="password" name="password" type="password" autocomplete="new-password" aria-describedby="password-help" required />
+        <p id="password-help" class="mb-2 text-base text-slate-700">Use 8 to 128 characters.</p>
+        <input class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3 text-lg text-slate-900 shadow-sm outline-none placeholder:text-slate-500 focus:border-sky-800 focus:ring-4 focus:ring-sky-700/15" id="password" name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" aria-describedby="password-help" required />
       </div>
       <div>
         <label for="confirmation" class="mb-2 block text-base font-semibold text-slate-900">Confirm password</label>
-        <input class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3 text-lg text-slate-900 shadow-sm outline-none placeholder:text-slate-500 focus:border-sky-800 focus:ring-4 focus:ring-sky-700/15" id="confirmation" name="confirmation" type="password" autocomplete="new-password" required />
+        <input class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3 text-lg text-slate-900 shadow-sm outline-none placeholder:text-slate-500 focus:border-sky-800 focus:ring-4 focus:ring-sky-700/15" id="confirmation" name="confirmation" type="password" minlength="8" maxlength="128" autocomplete="new-password" required />
       </div>
       <button class="inline-flex min-h-14 w-full items-center justify-center rounded-xl bg-sky-900 px-5 py-3.5 text-lg font-semibold text-white shadow-lg shadow-sky-900/15 transition hover:bg-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/25" type="submit">Create account</button>
     </form>

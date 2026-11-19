@@ -1,5 +1,7 @@
 // Dosely interaction, adapted to the dashboard's intake-card partial.
 // Uses the browser Fetch API documented at https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API.
+const OVERDUE_REFRESH_MS = 30000;
+
 document.addEventListener("submit", async (event) => {
   const form = event.target.closest("form[data-intake-form]");
   if (!form) return;
@@ -8,7 +10,6 @@ document.addEventListener("submit", async (event) => {
   const card = form.closest("[data-intake-card]");
   const cardId = card.id;
   const previousStatus = card.dataset.status;
-  const previousOverdue = card.dataset.isOverdue === "true";
   const quantity = Number(card.dataset.quantity);
   const body = new FormData(form);
   if (event.submitter?.name) body.append(event.submitter.name, event.submitter.value);
@@ -36,7 +37,7 @@ document.addEventListener("submit", async (event) => {
     const newCard = document.getElementById(cardId);
     (newCard.querySelector('[aria-pressed="true"]') ?? newCard.querySelector("button")).focus();
     updateProgress(previousStatus, newCard.dataset.status, quantity);
-    updateOverdueCount(previousOverdue, newCard.dataset.isOverdue === "true");
+    refreshOverdueCards();
     showFeedback(newCard);
   } catch (error) {
     buttons.forEach((button) => (button.disabled = false));
@@ -48,8 +49,10 @@ function updateProgress(previousStatus, nextStatus, quantity) {
   const summary = document.querySelector("[data-progress-summary]");
   if (!summary || !Number.isFinite(quantity)) return;
 
-  const taken = Number(summary.dataset.taken) + (nextStatus === "taken" ? quantity : 0) - (previousStatus === "taken" ? quantity : 0);
-  const skipped = Number(summary.dataset.skipped) + (nextStatus === "skipped" ? quantity : 0) - (previousStatus === "skipped" ? quantity : 0);
+  const takenDelta = (nextStatus === "taken" ? 1 : 0) - (previousStatus === "taken" ? 1 : 0);
+  const skippedDelta = (nextStatus === "skipped" ? 1 : 0) - (previousStatus === "skipped" ? 1 : 0);
+  const taken = Math.max(0, Number(summary.dataset.taken) + takenDelta);
+  const skipped = Math.max(0, Number(summary.dataset.skipped) + skippedDelta);
   const total = Number(summary.dataset.total);
   const remaining = Math.max(0, total - taken - skipped);
   const completed = taken + skipped;
@@ -65,8 +68,21 @@ function updateProgress(previousStatus, nextStatus, quantity) {
 
   const progress = summary.querySelector("progress");
   progress.value = percent;
-  progress.setAttribute("aria-valuetext", `${percent} percent of scheduled doses completed`);
-  summary.querySelector("[data-progress-description]").textContent = `${formatAmount(completed)} of ${formatAmount(total)} scheduled units logged`;
+  progress.setAttribute("aria-valuetext", `${percent} percent of scheduled doses logged`);
+  summary.querySelector("[data-progress-description]").textContent = `${formatAmount(completed)} of ${formatAmount(total)} scheduled doses logged`;
+
+  const unitTakenDelta = (nextStatus === "taken" ? quantity : 0) - (previousStatus === "taken" ? quantity : 0);
+  const unitSkippedDelta = (nextStatus === "skipped" ? quantity : 0) - (previousStatus === "skipped" ? quantity : 0);
+  const unitTaken = Math.max(0, Number(summary.dataset.unitTaken) + unitTakenDelta);
+  const unitSkipped = Math.max(0, Number(summary.dataset.unitSkipped) + unitSkippedDelta);
+  const unitTotal = Number(summary.dataset.unitTotal);
+  summary.dataset.unitTaken = String(unitTaken);
+  summary.dataset.unitSkipped = String(unitSkipped);
+  summary.dataset.unitRemaining = String(Math.max(0, unitTotal - unitTaken - unitSkipped));
+  const unitDescription = summary.querySelector("[data-progress-unit-description]");
+  if (unitDescription) {
+    unitDescription.textContent = `${formatAmount(unitTaken + unitSkipped)} of ${formatAmount(unitTotal)} scheduled units logged`;
+  }
 }
 
 function formatAmount(amount) {
@@ -84,12 +100,41 @@ function showFeedback(card) {
   );
 }
 
-function updateOverdueCount(previousOverdue, nextOverdue) {
-  const summary = document.getElementById("overdue-summary");
-  if (!summary || previousOverdue === nextOverdue) return;
-
-  const count = Math.max(0, Number(summary.dataset.overdueCount) + Number(nextOverdue) - Number(previousOverdue));
-  summary.dataset.overdueCount = String(count);
-  summary.querySelector("[data-overdue-number]").textContent = String(count);
-  summary.hidden = count === 0;
+function updateStatusBadge(card, overdue) {
+  if (card.dataset.status !== "pending") return;
+  const badge = card.querySelector("[data-status-badge]");
+  if (!badge) return;
+  badge.textContent = overdue ? "Not logged" : "Due";
+  badge.className = overdue
+    ? "rounded-full bg-rose-100 px-3 py-1 text-sm font-bold text-rose-950"
+    : "rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-800";
 }
+
+function refreshOverdueCards() {
+  let overdueCount = 0;
+  document.querySelectorAll("[data-intake-card]").forEach((card) => {
+    const scheduledAt = new Date(card.dataset.scheduledAt || "");
+    if (Number.isNaN(scheduledAt.getTime())) return;
+
+    const isOverdue = card.dataset.status === "pending" && scheduledAt < new Date();
+    if (isOverdue) overdueCount += 1;
+
+    const wasOverdue = card.dataset.isOverdue === "true";
+    if (isOverdue === wasOverdue) return;
+
+    card.dataset.isOverdue = isOverdue ? "true" : "false";
+    card.classList.toggle("border-rose-300", isOverdue);
+    card.classList.toggle("border-slate-200", !isOverdue);
+    updateStatusBadge(card, isOverdue);
+  });
+
+  const summary = document.getElementById("overdue-summary");
+  if (!summary) return;
+  summary.dataset.overdueCount = String(overdueCount);
+  const number = summary.querySelector("[data-overdue-number]");
+  if (number) number.textContent = String(overdueCount);
+  summary.hidden = overdueCount === 0;
+}
+
+document.addEventListener("DOMContentLoaded", refreshOverdueCards);
+window.setInterval(refreshOverdueCards, OVERDUE_REFRESH_MS);
