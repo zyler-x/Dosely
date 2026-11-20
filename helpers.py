@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 
@@ -64,6 +64,21 @@ def parse_amount(value, maximum=MAX_AMOUNT):
     if not amount.is_finite() or amount > maximum:
         return None
     return amount
+
+
+# Yesterday's doses can still be logged until this time of day. Someone who takes a 11 PM
+# dose and logs it at 12:10 AM must not lose it; later than this, "today" is the only day.
+LATE_LOGGING_UNTIL = time(6, 0)
+
+
+def late_logging_date(now=None):
+    """Yesterday's date while the after-midnight window is open, otherwise None."""
+    now = now or datetime.now()
+    return now.date() - timedelta(days=1) if now.time() < LATE_LOGGING_UNTIL else None
+
+
+def late_logging_cutoff_label():
+    return format_time_12h(LATE_LOGGING_UNTIL.strftime("%H:%M"))
 
 
 def parse_weekdays(value):
@@ -527,8 +542,13 @@ def set_intake_status(intake_id, user_id, requested_status):
     Raises LookupError (not found / not yours) or ValueError (rule broken).
     Returns the medication name.
     """
-    today_text = date.today().isoformat()
+    now = datetime.now()
+    today_text = now.date().isoformat()
+    late_date = late_logging_date(now)
     with db_transaction() as connection:
+        # The schedule must have been in force on the dose's own day (not "today"): a
+        # schedule edited after midnight is closed as of yesterday, but yesterday's
+        # doses stay loggable during the grace window.
         intake = connection.execute(
             """SELECT i.status, i.quantity, i.stock_deducted, i.scheduled_at,
                       m.id AS medication_id, m.name
@@ -536,8 +556,9 @@ def set_intake_status(intake_id, user_id, requested_status):
                JOIN schedules AS s ON s.id = i.schedule_id
                JOIN medications AS m ON m.id = s.medication_id
                WHERE i.id = ? AND m.user_id = ?
-                 AND s.start_date <= ? AND (s.end_date IS NULL OR s.end_date >= ?)""",
-            (intake_id, user_id, today_text, today_text),
+                 AND s.start_date <= substr(i.scheduled_at, 1, 10)
+                 AND (s.end_date IS NULL OR s.end_date >= substr(i.scheduled_at, 1, 10))""",
+            (intake_id, user_id),
         ).fetchone()
         if intake is None:
             raise LookupError
@@ -546,8 +567,10 @@ def set_intake_status(intake_id, user_id, requested_status):
         if requested_status == previous_status:
             return intake["name"]
 
-        now = datetime.now()
-        if intake["scheduled_at"][:10] != today_text:
+        dose_day = intake["scheduled_at"][:10]
+        if dose_day != today_text and dose_day != (late_date.isoformat() if late_date else None):
+            if dose_day == (now.date() - timedelta(days=1)).isoformat():
+                raise ValueError(f"Yesterday's doses can only be changed until {late_logging_cutoff_label()}.")
             raise ValueError("Only today's doses can be changed.")
 
         quantity = float(intake["quantity"])
@@ -596,16 +619,20 @@ def get_intake_view(db, intake_id, user_id):
            JOIN schedules AS s ON s.id = i.schedule_id
            JOIN medications AS m ON m.id = s.medication_id
            WHERE i.id = ? AND m.user_id = ?
-             AND s.start_date <= ? AND (s.end_date IS NULL OR s.end_date >= ?)""",
+             AND s.start_date <= substr(i.scheduled_at, 1, 10)
+             AND (s.end_date IS NULL OR s.end_date >= substr(i.scheduled_at, 1, 10))""",
         intake_id,
         user_id,
-        date.today().isoformat(),
-        date.today().isoformat(),
     )
     if not rows:
         raise LookupError
 
-    intake = rows[0]
+    return _card_view(rows[0])
+
+
+def _card_view(intake):
+    """Add the labels a dose card needs to an intake row (shared by the single-card fetch
+    response and the list of yesterday's doses)."""
     quantity = float(intake["quantity"])
     intake["quantity_label"] = str(int(quantity)) if quantity.is_integer() else f"{quantity:g}"
     intake["time_label"] = format_time_12h(intake["time"])
@@ -616,8 +643,61 @@ def get_intake_view(db, intake_id, user_id):
     intake["time_band_label"] = format_time_band(intake["time"])
     scheduled_datetime = datetime.strptime(str(intake["scheduled_at"])[:16], "%Y-%m-%dT%H:%M")
     intake["is_overdue"] = intake["status"] == "pending" and scheduled_datetime < datetime.now()
+    intake["is_late"] = str(intake["scheduled_at"])[:10] != date.today().isoformat()
     medication = {"name": intake["name"], "form": intake["form"]}
     return intake, medication
+
+
+def get_late_intakes(db, user_id, now=None):
+    """Yesterday's doses that are still open, while the after-midnight window lasts.
+
+    "Open" means still pending, or logged since midnight (so a mis-tap can still be
+    undone after a reload). Rows are created here for schedules in force yesterday, so a
+    dose is loggable even when Today was never opened yesterday.
+    """
+    now = now or datetime.now()
+    late_date = late_logging_date(now)
+    if late_date is None:
+        return []
+    late_text = late_date.isoformat()
+
+    schedules = db.execute(
+        """SELECT s.id, s.time, s.weekdays, s.quantity
+           FROM schedules AS s
+           JOIN medications AS m ON m.id = s.medication_id
+           WHERE m.user_id = ? AND s.start_date <= ? AND (s.end_date IS NULL OR s.end_date >= ?)""",
+        user_id,
+        late_text,
+        late_text,
+    )
+    for schedule in schedules:
+        if late_date.weekday() in parse_weekdays(schedule["weekdays"]):
+            db.execute(
+                """INSERT OR IGNORE INTO intakes (schedule_id, scheduled_at, status, quantity)
+                   VALUES (?, ?, 'pending', ?)""",
+                schedule["id"],
+                f"{late_text}T{schedule['time']}",
+                schedule["quantity"],
+            )
+
+    rows = db.execute(
+        """SELECT i.id, i.status, i.quantity, i.scheduled_at,
+                  s.time, m.name, m.dosage, m.form, m.notes AS medication_notes
+           FROM intakes AS i
+           JOIN schedules AS s ON s.id = i.schedule_id
+           JOIN medications AS m ON m.id = s.medication_id
+           WHERE m.user_id = ?
+             AND substr(i.scheduled_at, 1, 10) = ?
+             AND s.start_date <= ? AND (s.end_date IS NULL OR s.end_date >= ?)
+             AND (i.status = 'pending' OR substr(i.logged_at, 1, 10) = ?)
+           ORDER BY s.time, m.name COLLATE NOCASE""",
+        user_id,
+        late_text,
+        late_text,
+        late_text,
+        now.date().isoformat(),
+    )
+    return [_card_view(row)[0] for row in rows]
 
 
 def get_low_stock_medications(db, user_id, today=None):

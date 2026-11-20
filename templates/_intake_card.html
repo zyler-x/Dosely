@@ -1,5 +1,5 @@
 <!--Dosely dose card, adapted from the daily schedule data so Fetch can replace a complete dose card without a reload. -->
-<article id="intake-{{ intake.id }}" data-intake-card data-status="{{ intake.status }}" data-quantity="{{ intake.quantity }}" data-scheduled-at="{{ intake.scheduled_at }}" data-is-overdue="{{ 'true' if intake.is_overdue else 'false' }}" data-medication-name="{{ intake.medication_name }}" data-time-label="{{ intake.time_label }}" class="rounded-3xl border-2 bg-white p-5 shadow-sm sm:p-6 {% if intake.is_overdue %}border-rose-300{% else %}border-slate-200{% endif %}">
+<article id="intake-{{ intake.id }}" data-intake-card {% if intake.is_late %}data-late="true" {% endif %}data-status="{{ intake.status }}" data-quantity="{{ intake.quantity }}" data-scheduled-at="{{ intake.scheduled_at }}" data-is-overdue="{{ 'true' if intake.is_overdue else 'false' }}" data-medication-name="{{ intake.medication_name }}" data-time-label="{{ intake.time_label }}" class="rounded-3xl border-2 bg-white p-5 shadow-sm sm:p-6 {% if intake.is_overdue %}border-rose-300{% else %}border-slate-200{% endif %}">
   <div class="grid gap-4 sm:grid-cols-[8rem_minmax(0,1fr)] lg:grid-cols-[8rem_minmax(0,1fr)_14rem] lg:gap-6">
     <div>
       <p class="text-2xl font-bold tabular-nums text-sky-950 sm:text-3xl">{{ intake.time_label }}</p>
@@ -27,7 +27,7 @@
         method="post"
         data-intake-form
         class="mt-4 flex flex-wrap gap-4"
-        aria-label="Update {{ intake.medication_name }} dose at {{ intake.time_label }}">
+        aria-label="Update {{ intake.medication_name }} dose at {{ intake.time_label }}{% if intake.is_late %} yesterday{% endif %}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <button
           class="inline-flex min-h-12 items-center justify-center rounded-xl border-2 px-5 text-base font-bold transition focus:outline-none focus:ring-4 focus:ring-emerald-700/25 {% if intake.status == 'taken' %}border-emerald-800 bg-emerald-800 text-white{% else %}border-emerald-800 bg-white text-emerald-950 hover:bg-emerald-50{% endif %}"

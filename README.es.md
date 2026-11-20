@@ -31,6 +31,7 @@ Es deliberadamente pequeño: sin notificaciones push, sin paneles adicionales y 
 ## Conviene saberlo
 
 - **El progreso cuenta dosis, no unidades.** Una dosis de 2 comprimidos cuenta como una dosis; las unidades aparecen como detalle secundario.
+- **Las dosis de ayer se pueden registrar hasta las 6:00.** Justo después de medianoche aparece una sección «Yesterday's doses» con las que siguen sin registrar (y las que registres desde medianoche, para poder deshacerlas). No cuentan para el progreso de hoy. Cambia `LATE_LOGGING_UNTIL` en `helpers.py` para mover el límite.
 - **La desactivación empieza mañana.** Las dosis restantes de hoy siguen disponibles hasta medianoche y el historial permanece en los informes.
 - **Las dosis registradas están protegidas.** Si editas un horario, no puedes eliminar ni mover una dosis ya registrada hoy hasta deshacerla en Today.
 - **El stock sigue la dosis real.** Tomar una dosis descuenta lo que haya disponible; deshacerla devuelve exactamente esa cantidad, incluso si el stock era cero al tomarla.

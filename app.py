@@ -21,8 +21,10 @@ from helpers import (
     format_time_12h,
     format_time_band,
     get_intake_view,
+    get_late_intakes,
     get_low_stock_medications,
     is_low_stock,
+    late_logging_cutoff_label,
     login_required,
     parse_amount,
     parse_schedule_form,
@@ -55,8 +57,8 @@ if not secret_key:
     )
 app.config["SECRET_KEY"] = secret_key
 
-# Keep the session permanent and set the lifetime to 30 days, so users stay logged in for a month
-# and don't have typing their password every time, the Sign Out button is still ends the session immediately.
+# Keep the session permanent for 30 days so users stay logged in without having to re-enter their password.
+# Signing out still ends the session immediately.
 app.config["SESSION_PERMANENT"] = True
 app.config["SESSION_TYPE"] = "filesystem"
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
@@ -302,6 +304,8 @@ def index():
         today_doses=today_doses,
         overdue_count=overdue_count,
         low_stock=get_low_stock_medications(db, user_id),
+        late_doses=get_late_intakes(db, user_id, now),
+        late_cutoff_label=late_logging_cutoff_label(),
         today_label=f"{today.strftime('%A, %B')} {today.day}, {today.year}",
         total_doses=total_doses,
         taken_doses=taken_doses,

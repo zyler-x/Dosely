@@ -36,7 +36,8 @@ document.addEventListener("submit", async (event) => {
 
     const newCard = document.getElementById(cardId);
     (newCard.querySelector('[aria-pressed="true"]') ?? newCard.querySelector("button")).focus();
-    updateProgress(previousStatus, newCard.dataset.status, quantity);
+    // Yesterday's doses (grace window) are not part of today's progress.
+    if (newCard.dataset.late !== "true") updateProgress(previousStatus, newCard.dataset.status, quantity);
     refreshOverdueCards();
     showFeedback(newCard);
   } catch (error) {
@@ -95,8 +96,9 @@ function showFeedback(card) {
     skipped: "marked as skipped",
     pending: "returned to pending",
   }[card.dataset.status];
+  const when = card.dataset.late === "true" ? " yesterday" : "";
   window.DoselyNotifications?.show(
-    `${card.dataset.medicationName} at ${card.dataset.timeLabel} was ${statusText}.`,
+    `${card.dataset.medicationName} at ${card.dataset.timeLabel}${when} was ${statusText}.`,
   );
 }
 
@@ -112,7 +114,8 @@ function updateStatusBadge(card, overdue) {
 
 function refreshOverdueCards() {
   let overdueCount = 0;
-  document.querySelectorAll("[data-intake-card]").forEach((card) => {
+  // Today's doses only: yesterday's pending doses have their own section.
+  document.querySelectorAll('[data-intake-card]:not([data-late="true"])').forEach((card) => {
     const scheduledAt = new Date(card.dataset.scheduledAt || "");
     if (Number.isNaN(scheduledAt.getTime())) return;
 

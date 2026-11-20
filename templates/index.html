@@ -50,6 +50,20 @@
   </aside>
   {% endif %}
 
+  {% if late_doses %}
+  <section class="mb-6 rounded-2xl border-2 border-amber-500 bg-amber-50 p-5 shadow-sm sm:p-6" aria-labelledby="late-doses-title" data-late-doses>
+    <div class="mb-4">
+      <h2 id="late-doses-title" class="text-xl font-bold text-amber-950 sm:text-2xl">Yesterday's doses</h2>
+      <p class="mt-1 text-base text-amber-950">You can still log these until {{ late_cutoff_label }}. They don't count toward today's progress.</p>
+    </div>
+    <ul class="space-y-4" aria-label="Yesterday's doses you can still log">
+      {% for intake in late_doses %}
+      <li>{% include "_intake_card.html" %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   <section aria-labelledby="today-doses-title">
     <div class="mb-4">
       <h2 id="today-doses-title" class="text-2xl font-bold tracking-tight text-slate-950">Today's doses</h2>

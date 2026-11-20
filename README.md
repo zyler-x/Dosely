@@ -31,6 +31,7 @@ It's deliberately small: no push notifications, no extra dashboards, no analytic
 ## Good to know
 
 - **Progress counts doses, not units.** A dose of 2 tablets counts as one dose; units appear as secondary detail.
+- **Yesterday's doses can be logged until 6:00 AM.** Right after midnight, a "Yesterday's doses" section lists the ones still unlogged (plus any you logged since midnight, so you can undo them). They don't count toward today's progress. Change `LATE_LOGGING_UNTIL` in `helpers.py` to move the cutoff.
 - **Deactivation starts tomorrow.** Today's remaining doses stay available until midnight, and history remains in reports.
 - **Logged doses are protected.** If you edit a schedule, you cannot remove or move a dose already logged today until you undo it on Today.
 - **Stock follows the actual dose.** Taking a dose removes what is available; undoing it restores exactly that amount, even if stock was zero when taken.
