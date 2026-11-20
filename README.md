@@ -31,6 +31,7 @@ It's deliberately small: no push notifications, no extra dashboards, no analytic
 ## Good to know
 
 - **Progress counts doses, not units.** A dose of 2 tablets counts as one dose; units appear as secondary detail.
+- **A new medication starts when you add it.** Doses scheduled earlier that same day aren't expected: they don't appear on Today and don't count as missed in the report. The same goes for a new time you add to an existing medication; changing only the amount or weekdays of an existing time keeps that dose as it was.
 - **Yesterday's doses can be logged until 6:00 AM.** Right after midnight, a "Yesterday's doses" section lists the ones still unlogged (plus any you logged since midnight, so you can undo them). They don't count toward today's progress. Change `LATE_LOGGING_UNTIL` in `helpers.py` to move the cutoff.
 - **Deactivation starts tomorrow.** Today's remaining doses stay available until midnight, and history remains in reports.
 - **Logged doses are protected.** If you edit a schedule, you cannot remove or move a dose already logged today until you undo it on Today.
@@ -129,7 +130,7 @@ tests/            Pytest suite (see Tests)
 - **Styles not updating?** Rebuild `static/css/output.css` or keep `npm run css:watch` running.
 - **Menu or time picker not working?** They need the CDN assets, so check your connection.
 - **Starting over?** Delete `pillbox.db` and `flask_session/`; the database is recreated on the next run.
-- **Schema changes?** There is no automatic migration. Delete `pillbox.db` and restart so `schema.sql` can recreate it.
+- **Schema changes?** Columns added by newer versions (`schedules.start_time` so far) are added automatically on startup and existing rows keep working; back up `pillbox.db` before upgrading. For any other change to `schema.sql`, delete `pillbox.db` and restart so it is recreated.
 - Passwords are hashed, forms are CSRF-protected, inputs have server-side limits, and everything stays on your machine. Set a real `SECRET_KEY` before putting it online.
 - Made with Flask, SQLite, Jinja, Tailwind CSS 4, Flowbite, Flatpickr, and plain JavaScript.
 

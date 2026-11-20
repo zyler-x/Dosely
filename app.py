@@ -23,6 +23,7 @@ from helpers import (
     get_intake_view,
     get_late_intakes,
     get_low_stock_medications,
+    is_dose_expected,
     is_low_stock,
     late_logging_cutoff_label,
     login_required,
@@ -190,7 +191,7 @@ def index():
         today_text,
     )
     schedules = db.execute(
-        """SELECT s.id, s.medication_id, s.time, s.weekdays, s.quantity
+        """SELECT s.id, s.medication_id, s.time, s.weekdays, s.quantity, s.start_date, s.start_time
            FROM schedules AS s
            JOIN medications AS m ON m.id = s.medication_id
            WHERE m.user_id = ?
@@ -209,7 +210,9 @@ def index():
         except (AttributeError, ValueError):
             weekdays = set()
 
-        if today.weekday() in weekdays:
+        if today.weekday() in weekdays and is_dose_expected(
+            schedule["start_date"], schedule["start_time"], today, schedule["time"]
+        ):
             scheduled_at = f"{today_text}T{schedule['time']}"
             db.execute(
                 """INSERT OR IGNORE INTO intakes (schedule_id, scheduled_at, status, quantity)

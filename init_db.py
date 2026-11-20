@@ -35,10 +35,22 @@ def db_transaction():
         connection.close()
 
 
+def _migrate(conn):
+    """Bring a database created by an older version up to the current schema.
+
+    schema.sql only creates tables that do not exist, so columns added later are added here.
+    """
+    schedule_columns = {row["name"] for row in conn.execute("PRAGMA table_info(schedules)")}
+    if "start_time" not in schedule_columns:
+        # Existing rows get NULL, which means "expected all day": nothing changes for them.
+        conn.execute("ALTER TABLE schedules ADD COLUMN start_time TEXT")
+
+
 def init_db():
     conn = connect_db()
     try:
         conn.executescript(SCHEMA.read_text(encoding="utf-8"))
+        _migrate(conn)
     finally:
         conn.close()
 

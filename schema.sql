@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS schedules (
                    CHECK (quantity > 0),
     start_date     DATE NOT NULL,
     end_date       DATE,                     -- NULL = currently in force
+    start_time     TEXT,                     -- "17:05": on start_date only, doses before this
+                                             -- time are not expected. NULL = the whole day
     CHECK (end_date IS NULL OR end_date >= start_date)
 );
 

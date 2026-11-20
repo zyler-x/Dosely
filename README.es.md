@@ -31,6 +31,7 @@ Es deliberadamente pequeño: sin notificaciones push, sin paneles adicionales y 
 ## Conviene saberlo
 
 - **El progreso cuenta dosis, no unidades.** Una dosis de 2 comprimidos cuenta como una dosis; las unidades aparecen como detalle secundario.
+- **Un medicamento nuevo empieza cuando lo añades.** Las dosis programadas antes, ese mismo día, no se esperan: no aparecen en Today ni cuentan como omitidas en el informe. Lo mismo vale para una hora nueva que añadas a un medicamento existente; si solo cambias la cantidad o los días de una hora que ya existía, esa dosis se queda como estaba.
 - **Las dosis de ayer se pueden registrar hasta las 6:00.** Justo después de medianoche aparece una sección «Yesterday's doses» con las que siguen sin registrar (y las que registres desde medianoche, para poder deshacerlas). No cuentan para el progreso de hoy. Cambia `LATE_LOGGING_UNTIL` en `helpers.py` para mover el límite.
 - **La desactivación empieza mañana.** Las dosis restantes de hoy siguen disponibles hasta medianoche y el historial permanece en los informes.
 - **Las dosis registradas están protegidas.** Si editas un horario, no puedes eliminar ni mover una dosis ya registrada hoy hasta deshacerla en Today.
@@ -129,7 +130,7 @@ tests/            Suite de pytest (ver Pruebas)
 - **¿Los estilos no se actualizan?** Recompila `static/css/output.css` o mantén `npm run css:watch` en ejecución.
 - **¿El menú o el selector de hora no funciona?** Necesitan los recursos del CDN; comprueba tu conexión.
 - **¿Quieres empezar de cero?** Elimina `pillbox.db` y `flask_session/`; la base de datos se recrea en el siguiente arranque.
-- **¿Cambiaste el esquema?** No hay migraciones automáticas. Elimina `pillbox.db` y vuelve a iniciar la aplicación para que `schema.sql` la recree.
+- **¿Cambiaste el esquema?** Las columnas que añaden las versiones nuevas (`schedules.start_time` hasta ahora) se añaden solas al arrancar y las filas existentes siguen funcionando; haz una copia de `pillbox.db` antes de actualizar. Para cualquier otro cambio en `schema.sql`, elimina `pillbox.db` y vuelve a iniciar la aplicación para que se recree.
 - Las contraseñas se guardan con hash, los formularios están protegidos con CSRF, las entradas tienen límites en el servidor y todo se queda en tu máquina. Define una `SECRET_KEY` real antes de publicarla en internet.
 - Hecho con Flask, SQLite, Jinja, Tailwind CSS 4, Flowbite, Flatpickr y JavaScript sin frameworks.
 

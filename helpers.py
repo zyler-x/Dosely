@@ -81,6 +81,19 @@ def late_logging_cutoff_label():
     return format_time_12h(LATE_LOGGING_UNTIL.strftime("%H:%M"))
 
 
+def is_dose_expected(start_date, start_time, day, dose_time):
+    """Whether a schedule expects the dose at `dose_time` ("HH:MM") on `day`.
+
+    A schedule added at 5:00 PM does not expect its 8:00 AM dose that same day: the first
+    day only counts doses from `start_time` on (None means the whole day).
+    """
+    start_text = str(start_date)[:10]
+    day_text = day.isoformat()
+    if day_text != start_text:
+        return day_text > start_text
+    return not start_time or str(dose_time)[:5] >= str(start_time)[:5]
+
+
 def parse_weekdays(value):
     """Return the sorted valid weekday numbers (0 = Monday) in a stored 'weekdays' string."""
     return sorted({
@@ -285,23 +298,44 @@ def _schedule_key(time_value, quantity):
     return (str(time_value)[:5], round(float(quantity), 6))
 
 
-def _insert_schedule(connection, medication_id, schedule, start_date):
+def _insert_schedule(connection, medication_id, schedule, start_date, start_time=None):
     cursor = connection.execute(
-        """INSERT INTO schedules (medication_id, time, weekdays, quantity, start_date)
-           VALUES (?, ?, ?, ?, ?)""",
+        """INSERT INTO schedules (medication_id, time, weekdays, quantity, start_date, start_time)
+           VALUES (?, ?, ?, ?, ?, ?)""",
         (
             medication_id,
             schedule["time"],
             schedule["weekdays"],
             schedule["quantity"],
             start_date.isoformat(),
+            start_time,
         ),
     )
     return cursor.lastrowid
 
 
-def _ensure_schedule_intake(connection, schedule_id, schedule, today):
+def _new_row_start_time(current, slot, today, now_time):
+    """From what time of day today a schedule row created now expects its doses.
+
+    A time of day that already existed keeps the expectation it had (changing the amount or
+    the weekdays must not hide a dose that is due, nor revive one that was never expected).
+    A brand-new time of day starts now. None means the whole day.
+    """
+    same_slot = [row for row in current if row["key"][0] == slot]
+    if not same_slot:
+        return now_time
+    boundaries = []
+    for row in same_slot:
+        if str(row["start_date"])[:10] != today.isoformat() or not row["start_time"]:
+            return None  # that time of day already expected today's dose from the start
+        boundaries.append(row["start_time"])
+    return min(boundaries)
+
+
+def _ensure_schedule_intake(connection, schedule_id, schedule, today, start_date, start_time):
     if today.weekday() not in schedule["days"]:
+        return
+    if not is_dose_expected(start_date, start_time, today, schedule["time"]):
         return
     scheduled_at = f"{today.isoformat()}T{schedule['time']}"
     connection.execute(
@@ -349,7 +383,7 @@ def _today_intakes_by_schedule(connection, schedule_ids, today_text):
     return by_schedule
 
 
-def _reconcile_schedules(connection, medication_id, parsed_schedules, today):
+def _reconcile_schedules(connection, medication_id, parsed_schedules, today, now_time=None):
     """Reconcile today's schedules by time and quantity, never by row position.
 
     Identical rows are reused, changed rows become new versions, and an intake
@@ -358,7 +392,7 @@ def _reconcile_schedules(connection, medication_id, parsed_schedules, today):
     """
     today_text = today.isoformat()
     current_rows = connection.execute(
-        """SELECT id, time, quantity, weekdays, start_date
+        """SELECT id, time, quantity, weekdays, start_date, start_time
            FROM schedules
            WHERE medication_id = ? AND start_date <= ?
              AND (end_date IS NULL OR end_date >= ?)
@@ -403,8 +437,9 @@ def _reconcile_schedules(connection, medication_id, parsed_schedules, today):
         )
 
         if matched is None:
-            schedule_id = _insert_schedule(connection, medication_id, desired, today)
-            _ensure_schedule_intake(connection, schedule_id, desired, today)
+            start_time = _new_row_start_time(current, desired_key[0], today, now_time)
+            schedule_id = _insert_schedule(connection, medication_id, desired, today, start_time)
+            _ensure_schedule_intake(connection, schedule_id, desired, today, today, start_time)
             continue
 
         used_ids.add(matched["id"])
@@ -415,7 +450,9 @@ def _reconcile_schedules(connection, medication_id, parsed_schedules, today):
         today_is_scheduled = today.weekday() in desired["days"]
 
         if exact_match is not None:
-            _ensure_schedule_intake(connection, matched["id"], desired, today)
+            _ensure_schedule_intake(
+                connection, matched["id"], desired, today, matched["start_date"], matched["start_time"]
+            )
             continue
 
         # Same time and amount, but different weekdays: start a new version.
@@ -423,7 +460,8 @@ def _reconcile_schedules(connection, medication_id, parsed_schedules, today):
             blocked_times.append(format_time_12h(desired["time"]))
             continue
 
-        schedule_id = _insert_schedule(connection, medication_id, desired, today)
+        start_time = _new_row_start_time(current, desired_key[0], today, now_time)
+        schedule_id = _insert_schedule(connection, medication_id, desired, today, start_time)
         if today_is_scheduled and intakes_today:
             connection.execute(
                 """UPDATE intakes SET schedule_id = ?
@@ -438,7 +476,7 @@ def _reconcile_schedules(connection, medication_id, parsed_schedules, today):
                 (matched["id"], today_text),
             )
         _close_or_remove_schedule(connection, matched, today)
-        _ensure_schedule_intake(connection, schedule_id, desired, today)
+        _ensure_schedule_intake(connection, schedule_id, desired, today, today, start_time)
 
     for schedule in current:
         if schedule["id"] in used_ids:
@@ -476,8 +514,13 @@ def create_medication_record(
     parsed_schedules,
     start_date=None,
 ):
-    """Create a medication and all of its schedules in one transaction."""
-    start_date = start_date or date.today()
+    """Create a medication and all of its schedules in one transaction.
+
+    Doses scheduled earlier than the moment of creation, on that same day, are not expected.
+    """
+    now = datetime.now()
+    start_date = start_date or now.date()
+    start_time = now.strftime("%H:%M") if start_date == now.date() else None
     with db_transaction() as connection:
         cursor = connection.execute(
             """INSERT INTO medications
@@ -487,7 +530,7 @@ def create_medication_record(
         )
         medication_id = cursor.lastrowid
         for schedule in parsed_schedules:
-            _insert_schedule(connection, medication_id, schedule, start_date)
+            _insert_schedule(connection, medication_id, schedule, start_date, start_time)
         return medication_id
 
 
@@ -508,7 +551,9 @@ def update_medication_record(
     stock_current=None leaves the stored stock untouched (the edit form was saved without
     the person changing it, so a stale form value must not overwrite doses logged since).
     """
-    today = today or date.today()
+    now = datetime.now()
+    today = today or now.date()
+    now_time = now.strftime("%H:%M") if today == now.date() else None
     with db_transaction() as connection:
         medication = connection.execute(
             "SELECT id FROM medications WHERE id = ? AND user_id = ? AND active = 1",
@@ -533,7 +578,7 @@ def update_medication_record(
                 user_id,
             ),
         )
-        _reconcile_schedules(connection, medication_id, parsed_schedules, today)
+        _reconcile_schedules(connection, medication_id, parsed_schedules, today, now_time)
 # Dosely intake logic, extracted from app.py and adapted to use one
 # SQLite transaction for the intake status and medication stock update.
 def set_intake_status(intake_id, user_id, requested_status):
@@ -662,7 +707,7 @@ def get_late_intakes(db, user_id, now=None):
     late_text = late_date.isoformat()
 
     schedules = db.execute(
-        """SELECT s.id, s.time, s.weekdays, s.quantity
+        """SELECT s.id, s.time, s.weekdays, s.quantity, s.start_date, s.start_time
            FROM schedules AS s
            JOIN medications AS m ON m.id = s.medication_id
            WHERE m.user_id = ? AND s.start_date <= ? AND (s.end_date IS NULL OR s.end_date >= ?)""",
@@ -671,7 +716,9 @@ def get_late_intakes(db, user_id, now=None):
         late_text,
     )
     for schedule in schedules:
-        if late_date.weekday() in parse_weekdays(schedule["weekdays"]):
+        if late_date.weekday() in parse_weekdays(schedule["weekdays"]) and is_dose_expected(
+            schedule["start_date"], schedule["start_time"], late_date, schedule["time"]
+        ):
             db.execute(
                 """INSERT OR IGNORE INTO intakes (schedule_id, scheduled_at, status, quantity)
                    VALUES (?, ?, 'pending', ?)""",
@@ -786,7 +833,7 @@ def build_adherence_report(db, user_id, start_date, end_date, now=None):
 
     schedule_rows = db.execute(
         """SELECT s.id, s.medication_id, s.time, s.weekdays, s.quantity,
-                  s.start_date, s.end_date
+                  s.start_date, s.start_time, s.end_date
            FROM schedules AS s
            JOIN medications AS m ON m.id = s.medication_id
            WHERE m.user_id = ?
@@ -903,6 +950,8 @@ def build_adherence_report(db, user_id, start_date, end_date, now=None):
                 intake = intakes_by_schedule_time.get((schedule["id"], scheduled_at))
                 if intake and intake["status"] in {"taken", "skipped"}:
                     status = intake["status"]
+                elif not is_dose_expected(schedule["start_date"], schedule["start_time"], occurrence_date, schedule["time"]):
+                    status = None  # the schedule was added after this dose time on its first day
                 elif scheduled_datetime >= now:
                     totals["upcoming"] += 1
                     day_row["upcoming"] += 1

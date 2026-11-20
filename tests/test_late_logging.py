@@ -11,9 +11,9 @@ from support import add_medication, edit_medication, intake_at, query, set_statu
 YESTERDAY = "2026-11-19"  # the clock fixture starts on Thu 19 Nov 2026
 
 
-def create_night_medication(client, clock, times=("11:00 PM",), open_today=True, **kwargs):
-    """Add a medication on the evening of the 19th (optionally opening Today, as people do)."""
-    clock.move_to("2026-11-19 20:00:00")
+def create_night_medication(client, clock, times=("11:00 PM",), open_today=True, created_at="2026-11-19 20:00:00", **kwargs):
+    """Add a medication on the 19th (by default in the evening) and optionally open Today."""
+    clock.move_to(created_at)
     add_medication(client, times=times, quantities=("1",) * len(times), **kwargs)
     if open_today:
         client.get("/")
@@ -97,7 +97,7 @@ def test_today_cards_are_not_marked_as_late(client, clock):
 
 
 def test_the_section_lists_pending_doses_and_those_logged_since_midnight(client, clock):
-    create_night_medication(client, clock, times=("8:00 AM", "11:00 PM"))
+    create_night_medication(client, clock, times=("8:00 AM", "11:00 PM"), created_at="2026-11-19 07:00:00")
     clock.move_to("2026-11-19 09:00:00")
     set_status(client, intake_at("08:00")["id"], "taken")  # logged yesterday: nothing left to do
     clock.move_to("2026-11-20 00:10:00")
@@ -170,3 +170,13 @@ def test_other_users_cannot_log_your_late_doses(client, other_client, clock):
 
     assert response.status_code == 302 and response.location.endswith("/errors/404")
     assert intake_at("23:00")["status"] == "pending"
+
+
+def test_a_medication_added_yesterday_evening_has_no_expected_morning_dose(client, clock):
+    """Bug 4 and late logging together: only doses after the moment of creation are offered."""
+    create_night_medication(client, clock, times=("8:00 AM", "11:00 PM"), open_today=False, created_at="2026-11-19 22:00:00")
+    clock.move_to("2026-11-20 00:10:00")
+
+    section = late_section(client.get("/").get_data(as_text=True))
+
+    assert "11:00 PM" in section and "8:00 AM" not in section
