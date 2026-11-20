@@ -60,119 +60,168 @@ window.DoselyNotifications = {
 document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll("[data-app-alert]").forEach(startAlertTimeout);
 
-  const modalElement = document.querySelector("#deactivate-modal");
-  if (!modalElement) return;
-
-  // Keep the dialog outside <main> so background content can become inert.
-  document.body.appendChild(modalElement);
-
-  const medicationName = modalElement.querySelector("[data-dialog-medication-name]");
-  const confirmButton = modalElement.querySelector("[data-modal-confirm]");
-  const modal = window.FlowbiteInstances?.getInstance("Modal", modalElement.id);
   const focusableSelector =
     'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-  let pendingForm = null;
-  let lastTrigger = null;
-  let modalIsOpen = false;
-  let inertedElements = [];
 
-  const pageRegions = () =>
-    [
-      document.querySelector("main"),
-      document.querySelector("body > header"),
-      document.querySelector("body > footer"),
-      document.getElementById("app-notifications"),
-      document.querySelector("body > a"),
-    ].filter(Boolean);
+  // Shared confirmation-dialog behaviour for the deactivate-medication and
+  // delete-account modals. Flowbite owns opening and closing:
+  // https://flowbite.com/docs/components/modal/.
+  const setupConfirmModal = (modalElement, triggerSelector, onTrigger, fallbackFocusSelector) => {
+    if (!modalElement) return;
 
-  const setPageInert = (inert) => {
-    if (inert) {
-      inertedElements = pageRegions();
+    // Keep the dialog outside <main> so background content can become inert.
+    document.body.appendChild(modalElement);
+
+    const confirmButton = modalElement.querySelector("[data-modal-confirm]");
+    const modal = window.FlowbiteInstances?.getInstance("Modal", modalElement.id);
+    let pendingForm = null;
+    let lastTrigger = null;
+    let modalIsOpen = false;
+    let inertedElements = [];
+
+    const pageRegions = () =>
+      [
+        document.querySelector("main"),
+        document.querySelector("body > header"),
+        document.querySelector("body > footer"),
+        document.getElementById("app-notifications"),
+        document.querySelector("body > a"),
+      ].filter(Boolean);
+
+    const setPageInert = (inert) => {
+      if (inert) {
+        inertedElements = pageRegions();
+        inertedElements.forEach((element) => {
+          element.inert = true;
+          element.setAttribute("aria-hidden", "true");
+        });
+        return;
+      }
+
       inertedElements.forEach((element) => {
-        element.inert = true;
-        element.setAttribute("aria-hidden", "true");
+        element.inert = false;
+        element.removeAttribute("aria-hidden");
       });
-      return;
-    }
+      inertedElements = [];
+    };
 
-    inertedElements.forEach((element) => {
-      element.inert = false;
-      element.removeAttribute("aria-hidden");
+    const syncModalState = () => {
+      const isVisible = !modalElement.classList.contains("hidden");
+      if (isVisible === modalIsOpen) return;
+      modalIsOpen = isVisible;
+
+      if (isVisible) {
+        modalElement.setAttribute("aria-hidden", "false");
+        modalElement.focus();
+        setPageInert(true);
+        return;
+      }
+
+      setPageInert(false);
+      modalElement.setAttribute("aria-hidden", "true");
+      const trigger = lastTrigger;
+      lastTrigger = null;
+      // A trigger inside a closed dropdown is no longer visible; fall back to
+      // the control that opens it so keyboard focus stays in the page.
+      const focusTarget =
+        trigger && trigger.getClientRects().length
+          ? trigger
+          : fallbackFocusSelector
+            ? document.querySelector(fallbackFocusSelector)
+            : null;
+      focusTarget?.focus();
+    };
+
+    new MutationObserver(syncModalState).observe(modalElement, {
+      attributes: true,
+      attributeFilter: ["class"],
     });
-    inertedElements = [];
-  };
 
-  const syncModalState = () => {
-    const isVisible = !modalElement.classList.contains("hidden");
-    if (isVisible === modalIsOpen) return;
-    modalIsOpen = isVisible;
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Tab" || !modalIsOpen) return;
 
-    if (isVisible) {
-      modalElement.setAttribute("aria-hidden", "false");
-      modalElement.focus();
-      setPageInert(true);
-      return;
-    }
+      const focusable = Array.from(modalElement.querySelectorAll(focusableSelector)).filter(
+        (element) => !element.disabled && element.offsetParent !== null,
+      );
+      if (!focusable.length) {
+        event.preventDefault();
+        modalElement.focus();
+        return;
+      }
 
-    setPageInert(false);
-    modalElement.setAttribute("aria-hidden", "true");
-    const trigger = lastTrigger;
-    lastTrigger = null;
-    trigger?.focus();
-  };
-
-  new MutationObserver(syncModalState).observe(modalElement, {
-    attributes: true,
-    attributeFilter: ["class"],
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Tab" || !modalIsOpen) return;
-
-    const focusable = Array.from(modalElement.querySelectorAll(focusableSelector)).filter(
-      (element) => !element.disabled && element.offsetParent !== null,
-    );
-    if (!focusable.length) {
-      event.preventDefault();
-      modalElement.focus();
-      return;
-    }
-
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    const active = document.activeElement;
-    if (event.shiftKey && (active === first || active === modalElement || !modalElement.contains(active))) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && (active === last || active === modalElement || !modalElement.contains(active))) {
-      event.preventDefault();
-      first.focus();
-    }
-  });
-
-  document.querySelectorAll("[data-deactivate-trigger]").forEach((trigger) => {
-    trigger.addEventListener("click", () => {
-      pendingForm = trigger.closest("form[data-deactivation-form]");
-      lastTrigger = trigger;
-      medicationName.textContent = trigger.dataset.medicationName || "this medication";
-      window.setTimeout(syncModalState, 0);
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || active === modalElement || !modalElement.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || active === modalElement || !modalElement.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
     });
-  });
 
-  modalElement.querySelectorAll('[data-modal-hide="deactivate-modal"]').forEach((button) => {
-    button.addEventListener("click", () => {
+    document.querySelectorAll(triggerSelector).forEach((trigger) => {
+      trigger.addEventListener("click", () => {
+        pendingForm = trigger.closest("form[data-confirm-form]");
+        lastTrigger = trigger;
+        onTrigger?.(trigger);
+        window.setTimeout(syncModalState, 0);
+      });
+    });
+
+    modalElement.querySelectorAll("[data-modal-hide]").forEach((button) => {
+      button.addEventListener("click", () => {
+        pendingForm = null;
+      });
+    });
+
+    confirmButton?.addEventListener("click", () => {
+      if (!pendingForm) return;
+
+      const form = pendingForm;
       pendingForm = null;
+      modal?.hide();
+      form.requestSubmit();
     });
-  });
+  };
 
-  confirmButton.addEventListener("click", () => {
-    if (!pendingForm) return;
+  setupConfirmModal(
+    document.querySelector("#deactivate-modal"),
+    "[data-deactivate-trigger]",
+    (trigger) => {
+      const medicationName = document.querySelector("#deactivate-modal [data-dialog-medication-name]");
+      if (medicationName) medicationName.textContent = trigger.dataset.medicationName || "this medication";
+    },
+  );
 
-    const form = pendingForm;
-    pendingForm = null;
-    modal?.hide();
-    form.requestSubmit();
-  });
+  setupConfirmModal(
+    document.querySelector("#delete-account-modal"),
+    "[data-delete-account-trigger]",
+    () => {
+      window.FlowbiteInstances?.getInstance("Dropdown", "account-menu")?.hide();
+    },
+    "#account-menu-button",
+  );
+
+  // Flowbite toggles the account menu with the `hidden` class; mirror that state
+  // on the trigger so assistive technology announces the dropdown correctly.
+  const accountMenuButton = document.querySelector("#account-menu-button");
+  const accountMenu = document.querySelector("#account-menu");
+  if (accountMenuButton && accountMenu) {
+    const syncAccountMenuState = () => {
+      accountMenuButton.setAttribute(
+        "aria-expanded",
+        String(!accountMenu.classList.contains("hidden")),
+      );
+    };
+    new MutationObserver(syncAccountMenuState).observe(accountMenu, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    accountMenuButton.addEventListener("click", () => window.setTimeout(syncAccountMenuState, 0));
+    syncAccountMenuState();
+  }
 });
 
 document.addEventListener("DOMContentLoaded", () => {

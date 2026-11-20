@@ -16,6 +16,7 @@ from helpers import (
     calculate_days_left,
     create_medication_record,
     deactivate_medication_record,
+    delete_user_account,
     escape_ical_text,
     fold_ical_line,
     format_time_12h,
@@ -620,7 +621,7 @@ def login():
                 errors=["The username or password is incorrect. Please try again."],
             )
 
-        rows = db.execute("SELECT * FROM users WHERE username = ?", username)
+        rows = db.execute("SELECT * FROM users WHERE LOWER(username) = LOWER(?)", username)
 
         if len(rows) == 1 and check_password_hash(rows[0]["hash"], password):
             session.clear()
@@ -657,7 +658,7 @@ def register():
             errors.append("Choose a username.")
         elif len(username) > MAX_USERNAME_LENGTH:
             errors.append(f"Choose a username with {MAX_USERNAME_LENGTH} characters or fewer.")
-        elif db.execute("SELECT id FROM users WHERE username = ?", username):
+        elif db.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?)", username):
             errors.append("That username is already in use. Choose another one.")
         if len(password) < 8:
             errors.append("Choose a password with at least 8 characters.")
@@ -669,16 +670,26 @@ def register():
             errors.append("The passwords do not match. Enter them again.")
 
         if not errors:
-            user_id = db.execute(
-                "INSERT INTO users (username, hash, name) VALUES (?, ?, ?)",
-                username,
-                generate_password_hash(password),
-                name,
-            )
-            session.clear()
-            session["user_id"] = user_id
-            session["user_name"] = name
-            return redirect("/")
+            try:
+                user_id = db.execute(
+                    "INSERT INTO users (username, hash, name) VALUES (?, ?, ?)",
+                    username,
+                    generate_password_hash(password),
+                    name,
+                )
+            except ValueError as error:
+                # cs50's SQL raises ValueError for constraint violations. The
+                # check above covers the common case, but a concurrent request
+                # can claim the username between that check and this insert; the
+                # unique index then rejects it here instead of returning a 500.
+                if "UNIQUE" not in str(error).upper():
+                    raise
+                errors.append("That username is already in use. Choose another one.")
+            else:
+                session.clear()
+                session["user_id"] = user_id
+                session["user_name"] = name
+                return redirect("/")
 
         return render_template(
             "register.html",
@@ -694,6 +705,26 @@ def register():
 def logout():
     session.clear()
     return redirect("/login")
+
+
+# Dosely account deletion, adapted to permanently remove the signed-in user and
+# every medication row that belongs to them before ending the session.
+@app.route("/account/delete", methods=["POST"])
+@login_required
+def delete_account():
+    try:
+        deleted_name = delete_user_account(session["user_id"])
+    except LookupError:
+        session.clear()
+        return redirect(url_for("login"))
+
+    session.clear()
+    flash(
+        f"{deleted_name}'s account and all of its medication data have been deleted.",
+        "success",
+    )
+    return redirect(url_for("login"))
+
     
 def append_medication_errors(values, errors, stock_current, stock_min):
     """Server-side limits shared by add and edit; HTML maxlength is only a hint."""

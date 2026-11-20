@@ -97,7 +97,7 @@
       <div class="flex flex-col gap-3 border-t border-slate-200 bg-slate-50/70 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
         <a href="{{ url_for('refill_medication', medication_id=medication.id) }}" class="inline-flex min-h-12 items-center justify-center rounded-xl border-2 border-sky-900 bg-white px-5 text-base font-bold text-sky-950 hover:bg-sky-50 focus:outline-none focus:ring-4 focus:ring-sky-700/25">Restock</a>
         <a href="{{ url_for('edit_medication', medication_id=medication.id) }}" class="inline-flex min-h-12 items-center justify-center rounded-xl border-2 border-slate-500 bg-white px-5 text-base font-bold text-slate-900 hover:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-slate-500/25">Edit medication</a>
-        <form action="{{ url_for('deactivate_medication', medication_id=medication.id) }}" method="post" data-deactivation-form>
+        <form action="{{ url_for('deactivate_medication', medication_id=medication.id) }}" method="post" data-confirm-form>
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
           <button type="button" data-deactivate-trigger data-medication-name="{{ medication.name }}" data-modal-target="deactivate-modal" data-modal-toggle="deactivate-modal" aria-label="Deactivate {{ medication.name }}" class="inline-flex min-h-12 w-full items-center justify-center rounded-xl border-2 border-rose-800 bg-white px-5 text-base font-bold text-rose-950 hover:bg-rose-50 focus:outline-none focus:ring-4 focus:ring-rose-700/25 sm:w-auto">Deactivate</button>
         </form>

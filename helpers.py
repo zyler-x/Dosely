@@ -182,6 +182,42 @@ def deactivate_medication_record(medication_id, user_id, effective_date=None):
     return medication["name"]
 
 
+def delete_user_account(user_id):
+    """Permanently delete a user and every medication record they own.
+
+    Children are removed first because the schema has no ON DELETE CASCADE and
+    foreign keys are enforced. Returns the deleted user's display name.
+    """
+    with db_transaction() as connection:
+        user = connection.execute(
+            "SELECT name FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+        if user is None:
+            raise LookupError
+
+        connection.execute(
+            """DELETE FROM intakes
+               WHERE schedule_id IN (
+                 SELECT s.id FROM schedules AS s
+                 JOIN medications AS m ON m.id = s.medication_id
+                 WHERE m.user_id = ?
+               )""",
+            (user_id,),
+        )
+        connection.execute(
+            """DELETE FROM schedules
+               WHERE medication_id IN (
+                 SELECT id FROM medications WHERE user_id = ?
+               )""",
+            (user_id,),
+        )
+        connection.execute("DELETE FROM medications WHERE user_id = ?", (user_id,))
+        connection.execute("DELETE FROM users WHERE id = ?", (user_id,))
+
+    return user["name"]
+
+
 def parse_time_12h(value):
     """Convert a user-entered 12-hour time to the database's 24-hour format."""
     try:

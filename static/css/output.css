@@ -255,6 +255,9 @@
   .pointer-events-none {
     pointer-events: none;
   }
+  .visible {
+    visibility: visible;
+  }
   .sr-only {
     position: absolute;
     width: 1px;
@@ -508,6 +511,9 @@
   }
   .max-w-7xl {
     max-width: var(--container-7xl);
+  }
+  .max-w-full {
+    max-width: 100%;
   }
   .max-w-sm {
     max-width: var(--container-sm);
@@ -800,6 +806,9 @@
   .bg-rose-700 {
     background-color: var(--color-rose-700);
   }
+  .bg-rose-800 {
+    background-color: var(--color-rose-800);
+  }
   .bg-sky-50 {
     background-color: var(--color-sky-50);
   }
@@ -851,6 +860,9 @@
     --tw-gradient-to: var(--color-sky-800);
     --tw-gradient-stops: var(--tw-gradient-via-stops, var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-to) var(--tw-gradient-to-position));
   }
+  .p-2 {
+    padding: calc(var(--spacing) * 2);
+  }
   .p-4 {
     padding: calc(var(--spacing) * 4);
   }
@@ -889,6 +901,9 @@
   }
   .py-2 {
     padding-block: calc(var(--spacing) * 2);
+  }
+  .py-2\.5 {
+    padding-block: calc(var(--spacing) * 2.5);
   }
   .py-3 {
     padding-block: calc(var(--spacing) * 3);
@@ -1195,6 +1210,9 @@
     .hover\:bg-amber-50:hover {
       background-color: var(--color-amber-50);
     }
+    .hover\:bg-amber-100:hover {
+      background-color: var(--color-amber-100);
+    }
     .hover\:bg-black\/5:hover {
       background-color: color-mix(in srgb, #000 5%, transparent);
     }
@@ -1212,6 +1230,9 @@
     .hover\:bg-rose-50:hover {
       background-color: var(--color-rose-50);
     }
+    .hover\:bg-rose-900:hover {
+      background-color: var(--color-rose-900);
+    }
     .hover\:bg-sky-50:hover {
       background-color: var(--color-sky-50);
     }
@@ -1226,6 +1247,9 @@
     }
     .hover\:text-sky-700:hover {
       color: var(--color-sky-700);
+    }
+    .hover\:text-sky-800:hover {
+      color: var(--color-sky-800);
     }
     .hover\:text-sky-900:hover {
       color: var(--color-sky-900);
@@ -1289,6 +1313,12 @@
     --tw-ring-color: color-mix(in srgb, oklch(51.4% 0.222 16.935) 25%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
       --tw-ring-color: color-mix(in oklab, var(--color-rose-700) 25%, transparent);
+    }
+  }
+  .focus\:ring-rose-700\/30:focus {
+    --tw-ring-color: color-mix(in srgb, oklch(51.4% 0.222 16.935) 30%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--color-rose-700) 30%, transparent);
     }
   }
   .focus\:ring-sky-700:focus {

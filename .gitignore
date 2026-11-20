@@ -18,6 +18,7 @@ venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+tests/__pycache__/
 
 *.db
 *.sqlite3

@@ -49,7 +49,17 @@ def _migrate(conn):
 def init_db():
     conn = connect_db()
     try:
-        conn.executescript(SCHEMA.read_text(encoding="utf-8"))
+        try:
+            conn.executescript(SCHEMA.read_text(encoding="utf-8"))
+        except sqlite3.IntegrityError as error:
+            # The case-insensitive username index cannot be built while two
+            # accounts differ only by letter case. Fail with an actionable message.
+            raise RuntimeError(
+                "Dosely found usernames that differ only by letter case (for example "
+                "'ana' and 'ANA') and cannot enforce case-insensitive sign-in. "
+                "Rename or delete one of those accounts in the users table, then start "
+                "Dosely again."
+            ) from error
         _migrate(conn)
     finally:
         conn.close()
