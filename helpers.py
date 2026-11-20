@@ -46,13 +46,70 @@ def login_required(f):
 
     return decorated_function
 
-def parse_amount(value):
-    """Return a finite decimal amount, or None when the input is invalid."""
+# Upper bound for stock, dose amounts and day thresholds. Far above any real value and far
+# below float overflow: "1e400" is a finite Decimal but float() turns it into inf, which
+# SQLite cannot bind (it used to make the Today page fail with a 500).
+MAX_AMOUNT = Decimal("100000")
+
+# Absorbs float noise when comparing days left with a threshold (6.999999999999999 vs 7).
+LOW_STOCK_EPSILON = 1e-9
+
+
+def parse_amount(value, maximum=MAX_AMOUNT):
+    """Return a finite decimal amount no larger than `maximum`, or None when invalid."""
     try:
         amount = Decimal(value)
     except (InvalidOperation, TypeError):
         return None
-    return amount if amount.is_finite() else None
+    if not amount.is_finite() or amount > maximum:
+        return None
+    return amount
+
+
+def parse_weekdays(value):
+    """Return the sorted valid weekday numbers (0 = Monday) in a stored 'weekdays' string."""
+    return sorted({
+        int(part.strip())
+        for part in str(value or "").split(",")
+        if part.strip().isdigit() and 0 <= int(part.strip()) <= 6
+    })
+
+
+def weekly_usage_by_medication(db, user_id, today):
+    """Units each active medication uses per week, from the schedules in force on `today`."""
+    today_text = today.isoformat()
+    rows = db.execute(
+        """SELECT s.medication_id, s.quantity, s.weekdays
+           FROM schedules AS s
+           JOIN medications AS m ON m.id = s.medication_id
+           WHERE m.user_id = ? AND m.active = 1
+             AND s.start_date <= ? AND (s.end_date IS NULL OR s.end_date >= ?)""",
+        user_id,
+        today_text,
+        today_text,
+    )
+    usage = {}
+    for row in rows:
+        days_count = len(parse_weekdays(row["weekdays"]))
+        usage[row["medication_id"]] = usage.get(row["medication_id"], 0.0) + float(row["quantity"]) * days_count
+    return usage
+
+
+def calculate_days_left(stock, weekly_usage):
+    """Calendar days the stock lasts at the current usage, or None when nothing is scheduled.
+
+    Single source of truth for Today, Medications and the report. It is computed as
+    stock * 7 / weekly_usage rather than stock / (weekly_usage / 7) so exact cases (9 units
+    at 9 per week) give exactly 7.0 instead of 6.999999999999999.
+    """
+    if weekly_usage <= 0:
+        return None
+    return max(0.0, float(stock)) * 7 / weekly_usage
+
+
+def is_low_stock(days_left, threshold_days):
+    """True when the days left are below the threshold. Compare unrounded values."""
+    return days_left is not None and days_left < float(threshold_days or 0) - LOW_STOCK_EPSILON
 
 
 def deactivate_medication_record(medication_id, user_id, effective_date=None):
@@ -184,7 +241,7 @@ def parse_schedule_form(form):
         if time_24h is None:
             errors.append(f"Enter a valid time for dose {index + 1}, such as 8:00 AM.")
         if amount is None or amount <= 0:
-            errors.append(f"Enter an amount greater than zero for dose {index + 1}.")
+            errors.append(f"Enter an amount greater than zero and at most {int(MAX_AMOUNT)} for dose {index + 1}.")
         if not days:
             errors.append(f"Choose at least one day for dose {index + 1}.")
 
@@ -206,15 +263,7 @@ def parse_schedule_form(form):
 
 
 def _normalize_weekdays(value):
-    try:
-        days = sorted({
-            int(part.strip())
-            for part in str(value or "").split(",")
-            if part.strip().isdigit() and 0 <= int(part.strip()) <= 6
-        })
-    except (AttributeError, ValueError):
-        days = []
-    return ",".join(str(day) for day in days)
+    return ",".join(str(day) for day in parse_weekdays(value))
 
 
 def _schedule_key(time_value, quantity):
@@ -439,7 +488,11 @@ def update_medication_record(
     parsed_schedules,
     today=None,
 ):
-    """Update a medication and reconcile its schedule in one transaction."""
+    """Update a medication and reconcile its schedule in one transaction.
+
+    stock_current=None leaves the stored stock untouched (the edit form was saved without
+    the person changing it, so a stale form value must not overwrite doses logged since).
+    """
     today = today or date.today()
     with db_transaction() as connection:
         medication = connection.execute(
@@ -451,13 +504,14 @@ def update_medication_record(
 
         connection.execute(
             """UPDATE medications
-               SET name = ?, dosage = ?, form = ?, stock_current = ?, stock_min = ?, notes = ?
+               SET name = ?, dosage = ?, form = ?, stock_current = COALESCE(?, stock_current),
+                   stock_min = ?, notes = ?
                WHERE id = ? AND user_id = ?""",
             (
                 name,
                 dosage,
                 form,
-                float(stock_current),
+                float(stock_current) if stock_current is not None else None,
                 float(stock_min),
                 notes,
                 medication_id,
@@ -573,7 +627,6 @@ def get_low_stock_medications(db, user_id, today=None):
     calculated from the schedules in force today, weighted by weekdays.
     """
     today = today or date.today()
-    today_text = today.isoformat()
 
     medications = db.execute(
         """SELECT id, name, form, stock_current, stock_min
@@ -585,35 +638,13 @@ def get_low_stock_medications(db, user_id, today=None):
     if not medications:
         return []
 
-    schedule_rows = db.execute(
-        """SELECT s.medication_id, s.quantity, s.weekdays
-           FROM schedules AS s
-           JOIN medications AS m ON m.id = s.medication_id
-           WHERE m.user_id = ? AND m.active = 1
-             AND s.start_date <= ? AND (s.end_date IS NULL OR s.end_date >= ?)""",
-        user_id,
-        today_text,
-        today_text,
-    )
-    daily_quantity_by_medication = {}
-    for schedule in schedule_rows:
-        weekdays = _normalize_weekdays(schedule["weekdays"])
-        days_count = len(weekdays.split(",")) if weekdays else 0
-        medication_id = schedule["medication_id"]
-        daily_quantity_by_medication[medication_id] = (
-            daily_quantity_by_medication.get(medication_id, 0.0)
-            + float(schedule["quantity"]) * days_count / 7
-        )
+    weekly_usage = weekly_usage_by_medication(db, user_id, today)
 
     low_stock = []
     for medication in medications:
-        daily_quantity = daily_quantity_by_medication.get(medication["id"], 0.0)
-        if daily_quantity <= 0:
-            continue
-
-        days_left = max(0.0, float(medication["stock_current"])) / daily_quantity
+        days_left = calculate_days_left(medication["stock_current"], weekly_usage.get(medication["id"], 0.0))
         stock_min = float(medication["stock_min"] or 0)
-        if days_left >= stock_min:
+        if not is_low_stock(days_left, stock_min):
             continue
 
         unit = medication["form"] or "dose"
@@ -708,44 +739,19 @@ def build_adherence_report(db, user_id, start_date, end_date, now=None):
             medication["schedules"].append(schedule)
 
     # Current supply duration uses schedules in force today, independent of the report period.
-    current_schedule_rows = db.execute(
-        """SELECT s.medication_id, s.quantity, s.weekdays
-           FROM schedules AS s
-           JOIN medications AS m ON m.id = s.medication_id
-           WHERE m.user_id = ? AND m.active = 1
-             AND s.start_date <= ? AND (s.end_date IS NULL OR s.end_date >= ?)""",
-        user_id,
-        today.isoformat(),
-        today.isoformat(),
-    )
-    daily_quantity_by_medication = {medication_id: 0.0 for medication_id in medications_by_id}
-    for schedule in current_schedule_rows:
-        try:
-            days_count = len({
-                int(value.strip())
-                for value in (schedule["weekdays"] or "").split(",")
-                if value.strip().isdigit() and 0 <= int(value.strip()) <= 6
-            })
-        except (AttributeError, ValueError):
-            days_count = 0
-        medication_id = schedule["medication_id"]
-        if medication_id in daily_quantity_by_medication:
-            daily_quantity_by_medication[medication_id] += float(schedule["quantity"]) * days_count / 7
+    weekly_usage = weekly_usage_by_medication(db, user_id, today)
 
     for medication_id, medication in medications_by_id.items():
-        daily_quantity = daily_quantity_by_medication[medication_id]
+        exact_days_left = calculate_days_left(medication["stock_current"], weekly_usage.get(medication_id, 0.0))
         stock_min = float(medication["stock_min"] or 0)
         medication["stock_min_label"] = f"{stock_min:g}"
-        medication["days_left"] = (
-            round(max(0.0, float(medication["stock_current"])) / daily_quantity, 1)
-            if daily_quantity > 0
-            else None
-        )
+        # Rounded for display only; the low-stock decision uses the exact value.
+        medication["days_left"] = round(exact_days_left, 1) if exact_days_left is not None else None
         # Each medication can define its own low-stock threshold, in days.
         medication["stock_status"] = (
             "Discontinued" if not medication["active"]
-            else "Stock low" if medication["days_left"] is not None and medication["days_left"] < stock_min
-            else "Stock OK" if medication["days_left"] is not None
+            else "Stock low" if is_low_stock(exact_days_left, stock_min)
+            else "Stock OK" if exact_days_left is not None
             else "Not calculated"
         )
         medication["days_left_label"] = (

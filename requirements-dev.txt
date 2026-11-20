@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest==9.2.0
+freezegun==1.5.5
+icalendar==7.3.0

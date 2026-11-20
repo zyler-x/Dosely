@@ -34,7 +34,8 @@ Es deliberadamente pequeño: sin notificaciones push, sin paneles adicionales y 
 - **La desactivación empieza mañana.** Las dosis restantes de hoy siguen disponibles hasta medianoche y el historial permanece en los informes.
 - **Las dosis registradas están protegidas.** Si editas un horario, no puedes eliminar ni mover una dosis ya registrada hoy hasta deshacerla en Today.
 - **El stock sigue la dosis real.** Tomar una dosis descuenta lo que haya disponible; deshacerla devuelve exactamente esa cantidad, incluso si el stock era cero al tomarla.
-- **Los avisos de stock bajo son por medicamento.** Cada medicamento tiene su propio umbral en días, visible en Today y en Medications.
+- **Los avisos de stock bajo son por medicamento.** Cada medicamento tiene su propio umbral en días, visible en Today y en Medications, y el informe usa el mismo cálculo.
+- **Las cantidades tienen un máximo de 100000** (stock, cantidad por dosis, reposición y días de aviso).
 
 ## Primeros pasos
 
@@ -100,6 +101,15 @@ Abre <http://127.0.0.1:5000>, crea una cuenta y añade un medicamento.
 
 La clave de reserva es solo para desarrollo local.
 
+## Pruebas
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Las pruebas usan una base de datos temporal y un reloj congelado, así que nunca tocan `pillbox.db`. `tests/test_known_gaps.py` recoge problemas abiertos como fallos esperados (`xfail`); cuando se arregla uno, pytest pedirá quitar su marca.
+
 ## Estructura del proyecto
 
 ```text
@@ -110,6 +120,7 @@ templates/        Páginas Jinja y parciales compartidos
 static/           CSS compilado, JavaScript e imágenes
 schema.sql        Tablas de SQLite
 assets/input.css  Punto de entrada de Tailwind
+tests/            Suite de pytest (ver Pruebas)
 ```
 
 ## Notas

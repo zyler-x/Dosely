@@ -18,7 +18,7 @@
         </div>
         <div>
           <label for="dose-quantity-{{ row_index }}" class="mb-2 block text-base font-semibold text-slate-950">Amount per dose</label>
-          <input id="dose-quantity-{{ row_index }}" name="schedule_quantity[]" type="number" min="0.01" step="any" inputmode="decimal" value="{{ schedule.quantity }}" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" />
+          <input id="dose-quantity-{{ row_index }}" name="schedule_quantity[]" type="number" min="0.01" max="{{ MAX_AMOUNT }}" step="any" inputmode="decimal" value="{{ schedule.quantity }}" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" />
         </div>
         <button type="button" data-remove-schedule class="min-h-12 rounded-xl px-4 text-base font-bold text-red-800 underline decoration-2 underline-offset-4 hover:bg-red-50 focus:outline-none focus:ring-4 focus:ring-red-700/25">Remove dose</button>
       </div>
@@ -52,7 +52,7 @@
         </div>
         <div>
           <label class="mb-2 block text-base font-semibold text-slate-950" data-quantity-label>Amount per dose</label>
-          <input name="schedule_quantity[]" type="number" min="0.01" step="any" inputmode="decimal" value="1" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" />
+          <input name="schedule_quantity[]" type="number" min="0.01" max="{{ MAX_AMOUNT }}" step="any" inputmode="decimal" value="1" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" />
         </div>
         <button type="button" data-remove-schedule class="min-h-12 rounded-xl px-4 text-base font-bold text-red-800 underline decoration-2 underline-offset-4 hover:bg-red-50 focus:outline-none focus:ring-4 focus:ring-red-700/25">Remove dose</button>
       </div>

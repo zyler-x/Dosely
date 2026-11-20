@@ -26,7 +26,7 @@
         <div>
           <label for="amount" class="mb-2 block text-lg font-semibold text-slate-950">How many more units are you adding?</label>
           <p id="amount-help" class="mb-3 text-base leading-6 text-slate-700">Use the same unit as the current stock amount.</p>
-          <input id="amount" name="amount" type="number" min="0.01" step="any" inputmode="decimal" value="{{ amount }}" required aria-describedby="amount-help" class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm placeholder:text-slate-500 focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" placeholder="For example, 30" autofocus />
+          <input id="amount" name="amount" type="number" min="0.01" max="{{ MAX_AMOUNT }}" step="any" inputmode="decimal" value="{{ amount }}" required aria-describedby="amount-help" class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm placeholder:text-slate-500 focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" placeholder="For example, 30" autofocus />
         </div>
         <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <a href="{{ url_for('medications') }}" class="inline-flex min-h-14 items-center justify-center rounded-xl border-2 border-slate-500 px-6 text-lg font-semibold text-slate-900 hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-slate-500/25">Cancel</a>

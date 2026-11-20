@@ -55,12 +55,12 @@
             </div>
             <div>
               <label for="stock_current" class="mb-2 block text-base font-semibold text-slate-950">Amount currently in stock</label>
-              <input id="stock_current" name="stock_current" type="number" min="0" step="any" inputmode="decimal" value="{{ values.stock_current }}" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm placeholder:text-slate-500 focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" placeholder="For example, 30" />
+              <input id="stock_current" name="stock_current" type="number" min="0" max="{{ MAX_AMOUNT }}" step="any" inputmode="decimal" value="{{ values.stock_current }}" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm placeholder:text-slate-500 focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" placeholder="For example, 30" />
               <p class="mt-2 text-base leading-6 text-slate-700">Count the units using the same form you selected above.</p>
             </div>
             <div>
               <label for="stock_min" class="mb-2 block text-base font-semibold text-slate-950">Low-stock alert (days)</label>
-              <input id="stock_min" name="stock_min" type="number" min="0" step="any" inputmode="decimal" value="{{ values.stock_min }}" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm placeholder:text-slate-500 focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" placeholder="For example, 7" />
+              <input id="stock_min" name="stock_min" type="number" min="0" max="{{ MAX_AMOUNT }}" step="any" inputmode="decimal" value="{{ values.stock_min }}" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm placeholder:text-slate-500 focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" placeholder="For example, 7" />
               <p class="mt-2 text-base leading-6 text-slate-700">Warn when fewer days of doses remain than this number.</p>
             </div>
           </div>

@@ -11,7 +11,9 @@ from init_db import init_db, DB
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from helpers import (
+    MAX_AMOUNT,
     build_adherence_report,
+    calculate_days_left,
     create_medication_record,
     deactivate_medication_record,
     escape_ical_text,
@@ -20,6 +22,7 @@ from helpers import (
     format_time_band,
     get_intake_view,
     get_low_stock_medications,
+    is_low_stock,
     login_required,
     parse_amount,
     parse_schedule_form,
@@ -38,6 +41,9 @@ MAX_REQUEST_BYTES = 1024 * 1024
 
 # Configure application
 app = Flask(__name__)
+
+# Templates use it for the max attribute of number inputs (the server enforces the same limit).
+app.jinja_env.globals["MAX_AMOUNT"] = int(MAX_AMOUNT)
 
 # Configure session to use filesystem (instead of signed cookies)
 secret_key = os.environ.get("SECRET_KEY")
@@ -375,7 +381,7 @@ def medications():
     medication_by_id = {medication["id"]: medication for medication in medications}
     for medication in medications:
         medication["schedules"] = []
-        medication["daily_quantity"] = 0.0
+        medication["weekly_quantity"] = 0.0
         medication["stock_label"] = f"{float(medication['stock_current']):g}"
         medication["unit_label"] = medication["form"] or "dose"
         medication["unit_plural_label"] = (
@@ -419,16 +425,13 @@ def medications():
         schedule["unit_label"] = medication["unit_label"] if quantity == 1 else medication["unit_plural_label"]
         schedule["days_label"] = ", ".join(weekday_names[day] for day in days) or "No days selected"
         medication["schedules"].append(schedule)
-        medication["daily_quantity"] += quantity * len(days) / 7
+        medication["weekly_quantity"] += quantity * len(days)
 
     low_stock = []
     for medication in medications:
-        daily_quantity = medication["daily_quantity"]
-        medication["days_left"] = (
-            max(0.0, float(medication["stock_current"])) / daily_quantity
-            if daily_quantity > 0
-            else None
-        )
+        weekly_quantity = medication["weekly_quantity"]
+        daily_quantity = weekly_quantity / 7
+        medication["days_left"] = calculate_days_left(medication["stock_current"], weekly_quantity)
         medication["daily_quantity_label"] = (
             f"{daily_quantity:g} {medication['unit_label'] if daily_quantity == 1 else medication['unit_plural_label']}"
             if daily_quantity > 0
@@ -441,9 +444,7 @@ def medications():
         )
         stock_min = float(medication["stock_min"] or 0)
         medication["stock_min_label"] = f"{stock_min:g}"
-        medication["low_stock"] = (
-            medication["days_left"] is not None and medication["days_left"] < stock_min
-        )
+        medication["low_stock"] = is_low_stock(medication["days_left"], stock_min)
         if medication["low_stock"]:
             low_stock.append(medication)
 
@@ -702,9 +703,9 @@ def append_medication_errors(values, errors, stock_current, stock_min):
     if len(values["notes"]) > MAX_NOTES_LENGTH:
         errors.append(f"Keep the care note to {MAX_NOTES_LENGTH} characters or fewer.")
     if stock_current is None or stock_current < 0:
-        errors.append("Enter a valid current stock amount (zero or more).")
+        errors.append(f"Enter a valid current stock amount (from zero to {int(MAX_AMOUNT)}).")
     if stock_min is None or stock_min < 0:
-        errors.append("Enter a valid low-stock threshold (zero or more days).")
+        errors.append(f"Enter a valid low-stock threshold (from zero to {int(MAX_AMOUNT)} days).")
 
 
 @app.route("/add-medication", methods=["GET", "POST"])
@@ -784,6 +785,8 @@ def edit_medication(medication_id):
         "dosage": medication["dosage"],
         "form": medication["form"] or "tablet",
         "stock_current": f"{float(medication['stock_current']):g}",
+        # Stock as it was when the form opened; used to tell whether the person changed it.
+        "original_stock": f"{float(medication['stock_current']):g}",
         "stock_min": f"{float(medication['stock_min']):g}",
         "schedule_rows": [
             {
@@ -804,11 +807,19 @@ def edit_medication(medication_id):
             stock_current=request.form.get("stock_current", "").strip(),
             stock_min=request.form.get("stock_min", "").strip(),
             notes=request.form.get("notes", "").strip(),
+            original_stock=request.form.get("original_stock", "").strip(),
         )
         values["schedule_rows"], parsed_schedules, errors = parse_schedule_form(request.form)
         stock_current = parse_amount(values["stock_current"])
         stock_min = parse_amount(values["stock_min"])
         append_medication_errors(values, errors, stock_current, stock_min)
+
+        # Saving a form that still shows the stock it opened with must not overwrite doses
+        # logged in the meantime (other tab or device).
+        original_stock = parse_amount(values["original_stock"])
+        stock_unchanged = (
+            original_stock is not None and stock_current is not None and stock_current == original_stock
+        )
 
         if not errors:
             try:
@@ -818,7 +829,7 @@ def edit_medication(medication_id):
                     values["name"],
                     values["dosage"],
                     values["form"],
-                    stock_current,
+                    None if stock_unchanged else stock_current,
                     stock_min,
                     values["notes"] or None,
                     parsed_schedules,
@@ -874,7 +885,15 @@ def refill_medication(medication_id):
                 "refill-medication.html",
                 medication=medication,
                 amount=amount_text,
-                errors=["Enter an amount greater than zero."],
+                errors=[f"Enter an amount greater than zero and at most {int(MAX_AMOUNT)}."],
+            )
+
+        if current_stock + float(amount) > float(MAX_AMOUNT):
+            return render_template(
+                "refill-medication.html",
+                medication=medication,
+                amount=amount_text,
+                errors=[f"Stock cannot exceed {int(MAX_AMOUNT)}. You currently have {medication['stock_current_label']}."],
             )
 
         db.execute(

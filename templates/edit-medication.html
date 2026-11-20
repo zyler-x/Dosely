@@ -27,6 +27,7 @@
 
       <form method="post" data-dose-schedule-form class="space-y-8">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="original_stock" value="{{ values.original_stock }}" />
         <fieldset class="space-y-5">
           <legend class="mb-1 text-xl font-bold text-slate-950">About this medication</legend>
           <div class="grid gap-5 sm:grid-cols-2">
@@ -54,11 +55,11 @@
             </div>
             <div>
               <label for="stock_current" class="mb-2 block text-base font-semibold text-slate-950">Current amount in stock</label>
-              <input id="stock_current" name="stock_current" type="number" min="0" step="any" inputmode="decimal" value="{{ values.stock_current }}" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" />
+              <input id="stock_current" name="stock_current" type="number" min="0" max="{{ MAX_AMOUNT }}" step="any" inputmode="decimal" value="{{ values.stock_current }}" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" />
             </div>
             <div>
               <label for="stock_min" class="mb-2 block text-base font-semibold text-slate-950">Low-stock alert (days)</label>
-              <input id="stock_min" name="stock_min" type="number" min="0" step="any" inputmode="decimal" value="{{ values.stock_min }}" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" />
+              <input id="stock_min" name="stock_min" type="number" min="0" max="{{ MAX_AMOUNT }}" step="any" inputmode="decimal" value="{{ values.stock_min }}" required class="block min-h-14 w-full rounded-xl border border-slate-400 bg-white px-4 py-3.5 text-lg text-slate-950 shadow-sm focus:border-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-700/20" />
               <p class="mt-2 text-base leading-6 text-slate-700">Warn when fewer days of doses remain than this number.</p>
             </div>
           </div>

@@ -34,7 +34,8 @@ It's deliberately small: no push notifications, no extra dashboards, no analytic
 - **Deactivation starts tomorrow.** Today's remaining doses stay available until midnight, and history remains in reports.
 - **Logged doses are protected.** If you edit a schedule, you cannot remove or move a dose already logged today until you undo it on Today.
 - **Stock follows the actual dose.** Taking a dose removes what is available; undoing it restores exactly that amount, even if stock was zero when taken.
-- **Low-stock alerts are per medication.** Each medication has its own threshold in days, shown on Today and Medications.
+- **Low-stock alerts are per medication.** Each medication has its own threshold in days, shown on Today and Medications, and the report uses the same calculation.
+- **Amounts are capped at 100000** (stock, dose amount, refill and low-stock days).
 
 ## Getting started
 
@@ -100,6 +101,15 @@ Open <http://127.0.0.1:5000>, create an account, and add a medication.
 
 The fallback secret is for local development only.
 
+## Tests
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Tests run against a temporary database and a frozen clock, so they never touch `pillbox.db`. `tests/test_known_gaps.py` lists open problems as expected failures (`xfail`); when one gets fixed, pytest will ask you to remove its marker.
+
 ## Project layout
 
 ```text
@@ -110,6 +120,7 @@ templates/        Jinja pages and shared partials
 static/           Compiled CSS, JavaScript, and images
 schema.sql        SQLite tables
 assets/input.css  Tailwind entry point
+tests/            Pytest suite (see Tests)
 ```
 
 ## Notes
