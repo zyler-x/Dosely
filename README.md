@@ -119,6 +119,6 @@ assets/input.css  Tailwind entry point
 - **Starting over?** Delete `pillbox.db` and `flask_session/`; the database is recreated on the next run.
 - **Schema changes?** There is no automatic migration. Delete `pillbox.db` and restart so `schema.sql` can recreate it.
 - Passwords are hashed, forms are CSRF-protected, inputs have server-side limits, and everything stays on your machine. Set a real `SECRET_KEY` before putting it online.
-- Made with Flask, SQLite, Jinja, Tailwind CSS 4, Flowbite, Flatpickr, and plain JavaScript.
+- Made with Flask, SQLite, Jinja, Tailwind CSS 4, Flowbite, Flatpickr, and JavaScript.
 
 That's it. Dosely doesn't tell you what to take—it just helps you keep the record straight.
