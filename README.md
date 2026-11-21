@@ -132,6 +132,6 @@ tests/            Pytest suite (see Tests)
 - **Starting over?** Delete `pillbox.db` and `flask_session/`; the database is recreated on the next run.
 - **Schema changes?** Columns added by newer versions (`schedules.start_time` so far) are added automatically on startup and existing rows keep working; back up `pillbox.db` before upgrading. For any other change to `schema.sql`, delete `pillbox.db` and restart so it is recreated.
 - Passwords are hashed, forms are CSRF-protected, inputs have server-side limits, and everything stays on your machine. Set a real `SECRET_KEY` before putting it online.
-- Made with Flask, SQLite, Jinja, Tailwind CSS 4, Flowbite, Flatpickr, and plain JavaScript.
+- Made with Flask, SQLite, Jinja, Tailwind CSS 4, Flowbite, Flatpickr, and JavaScript.
 
 That's it. Dosely doesn't tell you what to take—it just helps you keep the record straight.
