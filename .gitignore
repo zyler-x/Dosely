@@ -3,11 +3,12 @@ __pycache__/
 *.py[cod]
 
 # Virtual environments
-.venv/
+.venv*/
 venv/
 
 # Flask filesystem sessions (generated at runtime)
 /flask_session/
+instance/
 
 # Local environment settings and secrets
 .env
@@ -18,11 +19,57 @@ venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
 tests/__pycache__/
 
+# SQLite databases and runtime files (local data, never commit)
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
 *.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Node dependencies and logs
 node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Python build artifacts
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Editors and IDEs
+.vscode/
+.idea/
+*.iml
+*.swp
+*.swo
+*~
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+*.orig
+*.rej
+
+# Project tool configuration kept out of version control
 .prettierrc
 tailwind.config.js
-.vscode/

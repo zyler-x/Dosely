@@ -12,14 +12,14 @@
           type="image/svg+xml" />
     <link href="https://cdn.jsdelivr.net/npm/flowbite@4.0.1/dist/flowbite.min.css"
           rel="stylesheet" />
-    <!-- Atkinson Hyperlegible Next by Braille Institute, chosen for clearer letter and number shapes: https://www.brailleinstitute.org/freefont/ -->
+    {# Atkinson Hyperlegible Next by Braille Institute, chosen for clearer letter and number shapes: https://www.brailleinstitute.org/freefont/ #}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400..700&display=swap"
           rel="stylesheet" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/output.css') }}" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
-    <title>{% block title %} Dosely · {% endblock title %}</title>
+    <title> Dosely · {% block title %} {% endblock title %}</title>
     {% block page_styles %}
     {% endblock page_styles %}
   </head>
@@ -28,9 +28,9 @@
        class="sr-only rounded-lg bg-white px-5 py-4 text-lg font-bold text-sky-950 shadow-lg focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:outline-none focus:ring-4 focus:ring-sky-700/30">
       Skip to main content
     </a>
-    <!-- Navigation concept created for Dosely; adapted to Flask session state and Tailwind utilities. -->
+    {# Header: the links change depending on whether the person is signed in (Flask session). #}
     <header class="shrink-0 border-b border-slate-200 bg-white">
-      <!-- Flowbite responsive navbar collapse, adapted to the Dosely brand, links, and account actions: https://flowbite.com/docs/components/navbar/. -->
+      {# Collapsible navbar, based on Flowbite: https://flowbite.com/docs/components/navbar/ #}
       <nav class="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8" aria-label="Main navigation">
         <div class="flex flex-wrap items-center justify-between gap-x-3">
           <a href="{{ url_for('index') if session.get('user_id') else url_for('login') }}"
@@ -70,7 +70,7 @@
             <div class="mt-3 flex flex-col items-stretch gap-2 border-t border-slate-200 pt-3 lg:mt-0 lg:flex-row lg:items-center lg:gap-4 lg:border-0 lg:pt-0">
               {% if session.get("user_id") %}
                 <div class="flex min-w-0 items-center justify-between gap-3 lg:justify-end">
-                  <!-- Flowbite dropdown menu, adapted to the Dosely account name and destructive account action: https://flowbite.com/docs/components/dropdowns/. -->
+                  {# Flowbite dropdown menu, adapted to the Dosely account name and destructive account action: https://flowbite.com/docs/components/dropdowns/. #}
                   <div class="relative min-w-0">
                     <button type="button"
                             id="account-menu-button"
@@ -128,7 +128,7 @@
         </div>
       </nav>
     </header>
-    <!-- Dosely notifications reuse the dismissible Flowbite alert for Flask flash messages and Fetch feedback. -->
+    {# Alert area: Flask flash messages are rendered here, and app.js adds fetch() feedback using the two alert templates below. #}
     <div id="app-notifications" class="pointer-events-none fixed inset-x-0 bottom-6 z-50 mx-auto flex w-full max-w-7xl flex-col items-center gap-3 px-4" role="region" aria-label="Notifications" aria-relevant="additions">
       {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, message in messages %}
@@ -138,7 +138,7 @@
     </div>
     <template id="flowbite-success-alert-template">{{ flowbite_alert("dosely-alert-placeholder", "success", "") }}</template>
     <template id="flowbite-error-alert-template">{{ flowbite_alert("dosely-alert-placeholder", "danger", "") }}</template>
-    <!-- Page content is supplied by each Flask/Jinja template and expands within the viewport shell. -->
+    {# Each page fills this area through the "main" block. #}
     <main id="content" class="mx-auto flex w-full max-w-7xl flex-1 flex-col">
       {% block main %}
       {% endblock main %}

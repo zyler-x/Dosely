@@ -1,7 +1,7 @@
-// Original Dosely code for managing repeatable medication schedule rows; adapted to
-// the data attributes in templates/partials/schedule-rows.html.
-// The time-picker setup uses Flatpickr's documented options: https://flatpickr.js.org/options/.
-// Flowbite modal and alert interactions adapt the documented components: https://flowbite.com/docs/components/modal/ and https://flowbite.com/docs/components/alerts/.
+// Behaviour shared by every page: repeatable schedule rows (reads the data-* attributes in
+// templates/partials/schedule-rows.html), time pickers, the confirmation modal and dismissible alerts.
+// Flatpickr options: https://flatpickr.js.org/options/
+// Flowbite modal and alerts: https://flowbite.com/docs/components/modal/ and https://flowbite.com/docs/components/alerts/
 const APP_ALERT_TIMEOUT = 5000;
 let appAlertSequence = 0;
 
@@ -19,7 +19,10 @@ function startAlertTimeout(alert, initializeDismiss = false) {
   };
   const schedule = () => {
     if (timeoutId === null && alert.isConnected) {
-      timeoutId = window.setTimeout(() => closeButton.click(), APP_ALERT_TIMEOUT);
+      timeoutId = window.setTimeout(
+        () => closeButton.click(),
+        APP_ALERT_TIMEOUT,
+      );
     }
   };
 
@@ -44,14 +47,17 @@ window.DoselyNotifications = {
     const container = document.querySelector("#app-notifications");
     const isError = ["danger", "error"].includes(category);
     const template = document.querySelector(
-      isError ? "#flowbite-error-alert-template" : "#flowbite-success-alert-template",
+      isError
+        ? "#flowbite-error-alert-template"
+        : "#flowbite-success-alert-template",
     );
     if (!container || !template) return;
 
     const alert = template.content.firstElementChild.cloneNode(true);
     alert.id = `dosely-alert-${Date.now()}-${++appAlertSequence}`;
     alert.querySelector("[data-alert-message]").textContent = String(message);
-    alert.querySelector("[data-dismiss-target]").dataset.dismissTarget = `#${alert.id}`;
+    alert.querySelector("[data-dismiss-target]").dataset.dismissTarget =
+      `#${alert.id}`;
     container.appendChild(alert);
     startAlertTimeout(alert, true);
   },
@@ -66,14 +72,22 @@ document.addEventListener("DOMContentLoaded", () => {
   // Shared confirmation-dialog behaviour for the deactivate-medication and
   // delete-account modals. Flowbite owns opening and closing:
   // https://flowbite.com/docs/components/modal/.
-  const setupConfirmModal = (modalElement, triggerSelector, onTrigger, fallbackFocusSelector) => {
+  const setupConfirmModal = (
+    modalElement,
+    triggerSelector,
+    onTrigger,
+    fallbackFocusSelector,
+  ) => {
     if (!modalElement) return;
 
     // Keep the dialog outside <main> so background content can become inert.
     document.body.appendChild(modalElement);
 
     const confirmButton = modalElement.querySelector("[data-modal-confirm]");
-    const modal = window.FlowbiteInstances?.getInstance("Modal", modalElement.id);
+    const modal = window.FlowbiteInstances?.getInstance(
+      "Modal",
+      modalElement.id,
+    );
     let pendingForm = null;
     let lastTrigger = null;
     let modalIsOpen = false;
@@ -140,9 +154,9 @@ document.addEventListener("DOMContentLoaded", () => {
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Tab" || !modalIsOpen) return;
 
-      const focusable = Array.from(modalElement.querySelectorAll(focusableSelector)).filter(
-        (element) => !element.disabled && element.offsetParent !== null,
-      );
+      const focusable = Array.from(
+        modalElement.querySelectorAll(focusableSelector),
+      ).filter((element) => !element.disabled && element.offsetParent !== null);
       if (!focusable.length) {
         event.preventDefault();
         modalElement.focus();
@@ -152,10 +166,20 @@ document.addEventListener("DOMContentLoaded", () => {
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       const active = document.activeElement;
-      if (event.shiftKey && (active === first || active === modalElement || !modalElement.contains(active))) {
+      if (
+        event.shiftKey &&
+        (active === first ||
+          active === modalElement ||
+          !modalElement.contains(active))
+      ) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && (active === last || active === modalElement || !modalElement.contains(active))) {
+      } else if (
+        !event.shiftKey &&
+        (active === last ||
+          active === modalElement ||
+          !modalElement.contains(active))
+      ) {
         event.preventDefault();
         first.focus();
       }
@@ -190,8 +214,12 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelector("#deactivate-modal"),
     "[data-deactivate-trigger]",
     (trigger) => {
-      const medicationName = document.querySelector("#deactivate-modal [data-dialog-medication-name]");
-      if (medicationName) medicationName.textContent = trigger.dataset.medicationName || "this medication";
+      const medicationName = document.querySelector(
+        "#deactivate-modal [data-dialog-medication-name]",
+      );
+      if (medicationName)
+        medicationName.textContent =
+          trigger.dataset.medicationName || "this medication";
     },
   );
 
@@ -219,7 +247,9 @@ document.addEventListener("DOMContentLoaded", () => {
       attributes: true,
       attributeFilter: ["class"],
     });
-    accountMenuButton.addEventListener("click", () => window.setTimeout(syncAccountMenuState, 0));
+    accountMenuButton.addEventListener("click", () =>
+      window.setTimeout(syncAccountMenuState, 0),
+    );
     syncAccountMenuState();
   }
 });
@@ -233,7 +263,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (!form || !rowsContainer || !template || !addButton) return;
 
-  const rows = () => Array.from(rowsContainer.querySelectorAll("[data-schedule-row]"));
+  const rows = () =>
+    Array.from(rowsContainer.querySelectorAll("[data-schedule-row]"));
 
   const initializePickers = (root) => {
     if (!window.flatpickr) return;
@@ -257,9 +288,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const currentRows = rows();
     currentRows.forEach((row, index) => {
       const time = row.querySelector('[name="schedule_time[]"]');
-      const timeLabel = row.querySelector("[data-time-label]") || row.querySelector(`label[for^="dose-time-"]`);
+      const timeLabel =
+        row.querySelector("[data-time-label]") ||
+        row.querySelector(`label[for^="dose-time-"]`);
       const quantity = row.querySelector('[name="schedule_quantity[]"]');
-      const quantityLabel = row.querySelector("[data-quantity-label]") || row.querySelector(`label[for^="dose-quantity-"]`);
+      const quantityLabel =
+        row.querySelector("[data-quantity-label]") ||
+        row.querySelector(`label[for^="dose-quantity-"]`);
 
       time.id = `dose-time-${index}`;
       if (timeLabel) timeLabel.htmlFor = time.id;
@@ -278,13 +313,18 @@ document.addEventListener("DOMContentLoaded", () => {
       const removeButton = row.querySelector("[data-remove-schedule]");
       removeButton.disabled = currentRows.length === 1;
       removeButton.classList.toggle("opacity-50", removeButton.disabled);
-      removeButton.classList.toggle("cursor-not-allowed", removeButton.disabled);
+      removeButton.classList.toggle(
+        "cursor-not-allowed",
+        removeButton.disabled,
+      );
     });
 
     addButton.disabled = currentRows.length >= 12;
     addButton.classList.toggle("opacity-50", addButton.disabled);
     addButton.classList.toggle("cursor-not-allowed", addButton.disabled);
-    if (status) status.textContent = currentRows.length >= 12 ? "You can add up to 12 dose times." : "";
+    if (status)
+      status.textContent =
+        currentRows.length >= 12 ? "You can add up to 12 dose times." : "";
   };
 
   rowsContainer.addEventListener("click", (event) => {
@@ -299,10 +339,17 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!presetButton) return;
 
     const preset = presetButton.dataset.daysPreset;
-    const selectedDays = preset === "all" ? [0, 1, 2, 3, 4, 5, 6] : preset === "weekdays" ? [0, 1, 2, 3, 4] : [5, 6];
+    const selectedDays =
+      preset === "all"
+        ? [0, 1, 2, 3, 4, 5, 6]
+        : preset === "weekdays"
+          ? [0, 1, 2, 3, 4]
+          : [5, 6];
     const row = presetButton.closest("[data-schedule-row]");
     row.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => {
-      checkbox.checked = selectedDays.includes(Number(checkbox.dataset.day || checkbox.value));
+      checkbox.checked = selectedDays.includes(
+        Number(checkbox.dataset.day || checkbox.value),
+      );
     });
   });
 

@@ -1,12 +1,12 @@
 {% extends "layout.html" %}
 {% block title %}Add medication{% endblock %}
 {% block page_styles %}
-<!-- Flatpickr's time-only picker is configured for AM/PM and five-minute increments; see https://flatpickr.js.org/examples/ and https://flatpickr.js.org/options/. -->
+{# Time inputs use Flatpickr's time-only picker (AM/PM, five-minute steps): https://flatpickr.js.org/examples/ and https://flatpickr.js.org/options/ #}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css" />
 {% endblock page_styles %}
 {% block main %}
 
-<!-- Form design is original to Dosely and adapts Flowbite's input, select, and button patterns: https://flowbite.com/docs/forms/input-field/ , https://flowbite.com/docs/forms/select/ , https://flowbite.com/docs/components/buttons/ . Controls and labels are enlarged for readability and easier activation. -->
+{# Form controls follow Flowbite's input, select and button patterns (https://flowbite.com/docs/forms/input-field/ , https://flowbite.com/docs/forms/select/ , https://flowbite.com/docs/components/buttons/), enlarged for readability and easier activation. #}
 <section class="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8" aria-labelledby="add-medication-title">
   <a href="{{ url_for('medications') }}" class="mb-5 inline-flex min-h-12 items-center rounded-xl px-3 text-base font-semibold text-sky-900 underline decoration-2 underline-offset-4 hover:text-sky-700 focus:outline-none focus:ring-4 focus:ring-sky-700/25">Back to medications</a>
 

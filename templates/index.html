@@ -2,7 +2,7 @@
 {% block title %}Today{% endblock title %}
 {% block main %}
 
-<!-- Original Dosely daily view, adapted to focus on today's dose records and keep medication management on its own page. -->
+{# Today: progress, alerts and the day's dose cards. Managing medications lives on its own page. #}
 <section class="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8" aria-labelledby="dashboard-title">
   <header class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
     <div>
@@ -91,6 +91,6 @@
 {% endblock main %}
 
 {% block page_scripts %}
-<!-- Original Dosely fetch interaction; uses the browser Fetch API to replace a dose card without reloading. See https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API. -->
+{# today.js sends the dose buttons with fetch() and replaces the card without reloading: https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API #}
 <script src="{{ url_for('static', filename='js/today.js') }}"></script>
 {% endblock page_scripts %}

@@ -231,7 +231,7 @@ def format_time_12h(value):
     return datetime.strptime(value[:5], "%H:%M").strftime("%I:%M %p").lstrip("0")
 
 
-# Dosely time bands, adapted to the schedule's local 24-hour database time.
+# Part-of-day label for a dose card, from the 24-hour "HH:MM" value stored in the database.
 def format_time_band(value):
     hour = int(value[:2])
     if hour < 6:
@@ -245,7 +245,8 @@ def format_time_band(value):
 
 def escape_ical_text(value):
     """Escape plain text fields for iCalendar output."""
-    # Based on RFC 5545 TEXT escaping, adapted for Dosely medication names and reminder notes.
+    # RFC 5545 section 3.3.11 (TEXT): backslash, semicolon, comma and newlines must be escaped.
+    # https://datatracker.ietf.org/doc/html/rfc5545#section-3.3.11
     return (
         str(value or "")
         .replace("\\", "\\\\")
@@ -259,7 +260,9 @@ def escape_ical_text(value):
 
 def fold_ical_line(value):
     """Fold an iCalendar content line to the RFC's 75-octet limit."""
-    # Based on RFC 5545 content-line folding; UTF-8 characters remain intact across folds.
+    # RFC 5545 section 3.1: lines longer than 75 octets are folded as CRLF + space. Length is counted
+    # in UTF-8 bytes and a character is never split across two lines.
+    # https://datatracker.ietf.org/doc/html/rfc5545#section-3.1
     result = []
     current = ""
     octets = 0
@@ -615,8 +618,10 @@ def update_medication_record(
             ),
         )
         _reconcile_schedules(connection, medication_id, parsed_schedules, today, now_time)
-# Dosely intake logic, extracted from app.py and adapted to use one
-# SQLite transaction for the intake status and medication stock update.
+        
+        
+# Change a dose's status and the medication's stock in one SQLite transaction, so the two can
+# never get out of sync.
 def set_intake_status(intake_id, user_id, requested_status):
     """Change an intake's status and adjust stock.
 
@@ -690,8 +695,8 @@ def set_intake_status(intake_id, user_id, requested_status):
         return intake["name"]
 
 
-# Dosely card data was adapted from the dashboard query so fetch updates
-# render the same labels and schedule time as the full page.
+# Card data for one dose, used for the fetch() response. It builds the same labels as the full
+# Today page, so a replaced card looks exactly like the one it replaces.
 def get_intake_view(db, intake_id, user_id):
     rows = db.execute(
         """SELECT i.id, i.status, i.quantity, i.scheduled_at,
@@ -822,8 +827,9 @@ def get_low_stock_medications(db, user_id, today=None):
     return low_stock
 
 
-# Dosely report calculations, adapted to the versioned schedule and
-# intake tables. Missing overdue intake rows are calculated here and never saved.
+# Adherence report for a date range. Schedules are versioned, so each day is judged against the
+# schedule that was in force that day. Doses that were never logged have no row: they are derived
+# here and never saved.
 def build_adherence_report(db, user_id, start_date, end_date, now=None):
     now = now or datetime.now()
     today = now.date()
@@ -1009,7 +1015,7 @@ def build_adherence_report(db, user_id, start_date, end_date, now=None):
 
     due_total = totals["taken"] + totals["skipped"] + totals["unlogged"]
     taken_rate = round(totals["taken"] / due_total * 100) if due_total else None
-    # Original Dosely report metric, calculated from the scheduled dose outcomes for each medication.
+    # Adherence per medication: taken / (taken + skipped + unlogged). Upcoming doses are not due yet.
     for medication in medications_by_id.values():
         medication_due = medication["taken"] + medication["skipped"] + medication["unlogged"]
         medication["due_total"] = medication_due

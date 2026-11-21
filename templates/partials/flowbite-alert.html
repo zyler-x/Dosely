@@ -1,4 +1,4 @@
-<!-- Flowbite dismissible alert, adapted from https://flowbite.com/docs/components/alerts/. -->
+{# Dismissible alert, based on Flowbite: https://flowbite.com/docs/components/alerts/ #}
 {% macro flowbite_alert(alert_id, category, message) %}
 {% set is_error = category in ["danger", "error"] %}
 <div id="{{ alert_id }}" data-app-alert class="pointer-events-auto flex w-full max-w-xl items-start gap-3 rounded-xl border-2 p-4 shadow-lg transition-opacity duration-200 {% if is_error %}border-rose-300 bg-rose-50 text-rose-950{% else %}border-emerald-300 bg-emerald-50 text-emerald-950{% endif %}" role="{% if is_error %}alert{% else %}status{% endif %}" aria-live="{% if is_error %}assertive{% else %}polite{% endif %}" aria-atomic="true">

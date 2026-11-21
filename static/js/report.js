@@ -1,7 +1,8 @@
-// Dosely report chart code, adapted to the count attributes rendered by report.html.
-// It uses standard DOM APIs and CSS from app.css; no external chart library code is copied.
-// The print action uses the browser's native print dialog for the currently selected report.
-document.querySelector("[data-print-report]")?.addEventListener("click", () => window.print());
+// Report page: sizes the stacked bars from the data-* counts rendered by report.html, using plain DOM
+// APIs and the CSS in app.css (no chart library). The Print button opens the browser's print dialog.
+document
+  .querySelector("[data-print-report]")
+  ?.addEventListener("click", () => window.print());
 
 document.querySelectorAll("[data-daily-stack]").forEach((track) => {
   const total = Number(track.dataset.total);

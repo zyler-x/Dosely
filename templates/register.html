@@ -2,7 +2,7 @@
 {% block title %}Create account{% endblock %}
 {% block main %}
 
-<!-- Registration page concept created for Dosely; adapted to the users table, Flask/Jinja validation, CSRF protection, and senior-friendly accessibility needs. -->
+{# Registration form. Large controls and clear labels on purpose, for accessibility. #}
 <section class="mx-auto flex w-full max-w-3xl flex-1 items-center justify-center px-4 py-10 sm:px-6 lg:px-8" aria-labelledby="register-title">
   <div class="w-full rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/5 sm:p-10">
     <div class="mb-8 text-center">
@@ -19,7 +19,7 @@
     </div>
     {% endif %}
 
-    <!-- Input names match the Flask registration route; styling uses Tailwind utilities. -->
+    {# Field names must match what the /register route reads from request.form. #}
     <form method="post" class="space-y-5">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
       <div>

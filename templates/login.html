@@ -2,7 +2,7 @@
 {% block title %}Log in{% endblock %}
 {% block main %}
 
-<!-- Sign-in page concept created for Dosely; adapted to the existing Flask/Jinja form, CSRF token, and senior-friendly accessibility needs. -->
+{# Sign-in form. Large controls and clear labels on purpose, for accessibility. #}
 <section class="mx-auto flex w-full max-w-6xl flex-1 items-center justify-center px-4 py-12 sm:px-6 lg:px-8" aria-labelledby="login-title">
   <div class="grid w-full max-w-4xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5 md:grid-cols-2">
     <div class="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-sky-950 via-sky-900 to-sky-800 p-10 text-white md:flex">
@@ -37,7 +37,7 @@
       </div>
       {% endif %}
 
-      <!-- Field names and CSRF handling follow the Flask login route; styling uses Tailwind utilities. -->
+      {# Field names must match what the /login route reads from request.form. #}
       <form method="post" class="space-y-5">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <div>
@@ -63,7 +63,7 @@
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
       </form>
-      <p class="mt-8 text-center text-base leading-7 text-slate-700">Don't have an account yet? <a href="{{ url_for('register') }}" class="font-semibold text-sky-900 hover:text-sky-800">Create one</a>.</p>
+      <p class="mt-8 text-center text-base leading-7 text-slate-700">Don't have an account yet? <a href="{{ url_for('register') }}" class="font-semibold underline text-sky-900 hover:text-sky-800">Create Account</a>.</p>
     </div>
   </div>
 </section>

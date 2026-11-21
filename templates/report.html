@@ -2,7 +2,7 @@
 {% block title %}Medication report{% endblock title %}
 {% block main %}
 
-<!-- Dosely report layout, adapted to the app's medication history and accessible card, table, and chart patterns. -->
+{# Adherence report: summary cards, tables and bar charts for the selected date range. #}
 <section class="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8" aria-labelledby="report-title">
   <header class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
     <div>
@@ -218,6 +218,6 @@
 {% endblock main %}
 
 {% block page_scripts %}
-<!-- Dosely chart sizing logic, adapted to report data attributes and plain browser DOM APIs; no external chart code is copied. -->
+{# report.js sizes the bars from the data-* counts rendered above (no chart library). #}
 <script src="{{ url_for('static', filename='js/report.js') }}"></script>
 {% endblock page_scripts %}

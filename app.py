@@ -49,7 +49,8 @@ app = Flask(__name__)
 # Templates use it for the max attribute of number inputs (the server enforces the same limit).
 app.jinja_env.globals["MAX_AMOUNT"] = int(MAX_AMOUNT)
 
-# Configure session to use filesystem (instead of signed cookies)
+# The secret key signs the CSRF tokens. Set SECRET_KEY in the environment; the fallback below
+# is only meant for local development.
 secret_key = os.environ.get("SECRET_KEY")
 if not secret_key:
     secret_key = "dev-only-secret-key-change-me"
@@ -59,8 +60,8 @@ if not secret_key:
     )
 app.config["SECRET_KEY"] = secret_key
 
-# Keep the session permanent for 30 days so users stay logged in without having to re-enter their password.
-# Signing out still ends the session immediately.
+# Configure session to use filesystem (instead of signed cookies)
+# Sessions last 30 days so people stay signed in; Sign Out still ends the session immediately.
 app.config["SESSION_PERMANENT"] = True
 app.config["SESSION_TYPE"] = "filesystem"
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
@@ -75,11 +76,14 @@ csrf = CSRFProtect(app)
 # Create the database on first run and migrate an existing one to the current schema.
 init_db()
 
-# Configure CS50 Library to use SQLite database
+# Create the tables on first run. schema.sql only creates tables that are missing; it does not
+# migrate existing ones.
 db = SQL(f"sqlite:///{DB}")
 
 
-# Flask template context pattern, adapted to expose the signed-in user's display name in the shared navbar.
+# Context processor (https://flask.palletsprojects.com/en/stable/templating/#context-processors):
+# gives every template the signed-in user's name for the navbar. The name is cached in the
+# session, so it costs one query per login instead of one per page.
 @app.context_processor
 def inject_current_user_name():
     user_name = session.get("user_name")
@@ -100,7 +104,8 @@ def after_request(response):
     return response
 
 
-# Dosely error handling, adapted to Flask's 400, 404, 500, and CSRF errors.
+# Message and wording for each error page. The handlers below send 400 (including CSRF failures),
+# 404, 413 and 500 here.
 def render_error_page(status_code):
     error_content = {
         400: (
@@ -269,8 +274,7 @@ def index():
             else f"{medication['unit_label']}s"
         )
 
-    # Dosely dose cards, adapted to combine each scheduled intake with
-    # its medication details, right-side care note, and local time band.
+    # Build one card per intake: dose and medication details, the care note, and the part of the day.
     today_doses = []
     now = datetime.now()
     for medication in medications:
@@ -325,8 +329,8 @@ def index():
     )
 
 
-# Dosely reporting feature, built from the versioned medication schedules
-# and recorded intake history; unlogged doses are derived and never persisted.
+# Adherence report. It is built from the versioned schedules plus the recorded intakes; doses that
+# were never logged are derived on the fly and never stored.
 @app.route("/report")
 @login_required
 def report():
@@ -372,8 +376,7 @@ def report():
     )
 
 
-# Dosely medication management page, adapted from the medication and
-# schedule data already used on Today; it keeps supply and editing actions together.
+# Medication list: supply status for each medication, plus the edit, refill and deactivate actions.
 @app.route("/medications")
 @login_required
 def medications():
@@ -463,7 +466,8 @@ def medications():
     )
 
 
-# Dosely route, adapted to retire medication through its active flag and retain report history.
+# Deactivate (soft delete): clears the active flag and ends the schedules, but keeps all history so
+# past reports stay accurate.
 @app.route("/medications/<int:medication_id>/deactivate", methods=["POST"])
 @login_required
 def deactivate_medication(medication_id):
@@ -483,7 +487,8 @@ def deactivate_medication(medication_id):
     return redirect(url_for("medications"))
 
 
-# Dosely calendar export, based on each active local-time schedule and adapted to recurring phone reminders.
+# Calendar export (.ics): one weekly recurring event per active schedule, in local time, so a phone
+# can import the doses as reminders.
 @app.route("/medications/calendar.ics")
 @login_required
 def export_calendar():
@@ -572,8 +577,8 @@ def export_calendar():
 @app.route("/intakes/<int:intake_id>/status", methods=["POST"])
 @login_required
 def update_intake_status(intake_id):
-    # Dosely supports both regular form submissions and partial HTML responses
-    # for the dashboard's Fetch API interaction.
+    # Two callers use this route: a plain form post (redirect + flash message) and the Today page's
+    # fetch() call, which sends X-Requested-With: fetch and expects an HTML fragment of the new card.
     requested_status = request.form.get("status")
     if requested_status not in {"taken", "skipped", "pending"}:
         abort(400)
