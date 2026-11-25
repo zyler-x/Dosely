@@ -17,7 +17,10 @@ def test_export_is_a_valid_calendar_with_a_weekly_rule(client):
 
 def test_untouched_reminders_keep_their_uid_when_another_dose_is_edited(client, clock):
     """Only a dose whose time, days or amount changes gets a new UID (and so a new calendar event)."""
-    uids = lambda: {str(e["UID"]) for e in Calendar.from_ical(client.get("/medications/calendar.ics").get_data()).walk("VEVENT")}
+    def uids():
+        events = Calendar.from_ical(client.get("/medications/calendar.ics").get_data()).walk("VEVENT")
+        return {str(e["UID"]) for e in events}
+
     clock.move_to("2026-11-17 07:00:00")
     add_medication(client, times=("8:00 AM", "8:00 PM"), quantities=("1", "1"))
     before = uids()

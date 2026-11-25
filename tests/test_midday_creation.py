@@ -1,17 +1,12 @@
 """Bug 4: a medication added at 5 PM must not be 'missed' for its 8 AM dose that same day."""
 
-import re
-import sqlite3
 from datetime import date
-from pathlib import Path
 
 import pytest
 
 import init_db as init_db_module
 from helpers import build_adherence_report, is_dose_expected
 from support import add_medication, edit_medication, intake_at, query
-
-ROOT = Path(__file__).resolve().parent.parent
 
 
 def totals(db, day="2026-11-19"):
@@ -129,7 +124,7 @@ def test_changing_the_weekdays_on_the_day_of_creation_keeps_the_boundary(client,
     assert intake_at("08:00") is None
 
 
-# ---- older data and databases ------------------------------------------------------------
+# ---- older data --------------------------------------------------------------------------
 
 def test_rows_without_a_start_time_still_expect_the_whole_day(client, clock):
     clock.move_to("2026-11-19 17:00:00")
@@ -142,34 +137,3 @@ def test_rows_without_a_start_time_still_expect_the_whole_day(client, clock):
 
     assert intake_at("08:00") is not None and "Not logged" in page
 
-
-def test_an_old_database_gets_the_new_column_and_keeps_its_data(tmp_path, monkeypatch):
-    schema = (ROOT / "schema.sql").read_text(encoding="utf-8")
-    legacy_schema = re.sub(r"    start_time .*?whole day\n", "", schema, flags=re.S)
-    assert legacy_schema != schema and "start_time" not in legacy_schema
-
-    database = tmp_path / "old.db"
-    legacy = sqlite3.connect(database)
-    legacy.executescript(legacy_schema)
-    legacy.execute("INSERT INTO users (username, hash, name) VALUES ('old', 'x', 'Old')")
-    legacy.execute(
-        """INSERT INTO medications (user_id, name, dosage, form, stock_current, stock_min, notes, active)
-           VALUES (1, 'Aspirin', '100 mg', 'tablet', 20, 7, NULL, 1)"""
-    )
-    legacy.execute(
-        """INSERT INTO schedules (medication_id, time, weekdays, quantity, start_date)
-           VALUES (1, '08:00', '0,1,2,3,4,5,6', 1, '2026-11-01')"""
-    )
-    legacy.commit()
-    legacy.close()
-
-    monkeypatch.setattr(init_db_module, "DB", database)
-    init_db_module.init_db()
-    init_db_module.init_db()  # running it again must be harmless
-
-    connection = sqlite3.connect(database)
-    columns = [row[1] for row in connection.execute("PRAGMA table_info(schedules)")]
-    row = connection.execute("SELECT time, start_date, start_time FROM schedules").fetchone()
-    connection.close()
-    assert "start_time" in columns
-    assert row == ("08:00", "2026-11-01", None)

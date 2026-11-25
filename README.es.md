@@ -31,6 +31,8 @@ Es deliberadamente pequeño: sin notificaciones push, sin paneles adicionales y 
 ## Conviene saberlo
 
 - **El progreso cuenta dosis, no unidades.** Una dosis de 2 comprimidos cuenta como una dosis; las unidades aparecen como detalle secundario.
+- **Los nombres de usuario ignoran mayúsculas y acentos.** `Ana`, `ANA` y `ａｎａ` son una misma cuenta, y también `José` y `JOSÉ`. Se guardan en esa forma normalizada (tu nombre visible conserva sus mayúsculas).
+- **Borrar la cuenta es permanente.** *Delete account* en el menú de la cuenta elimina tus medicamentos, horarios e historial de dosis. Cualquier otro navegador que siga con la sesión iniciada en esa cuenta se cierra en su siguiente petición.
 - **Un medicamento nuevo empieza cuando lo añades.** Las dosis programadas antes, ese mismo día, no se esperan: no aparecen en Today ni cuentan como omitidas en el informe. Lo mismo vale para una hora nueva que añadas a un medicamento existente; si solo cambias la cantidad o los días de una hora que ya existía, esa dosis se queda como estaba.
 - **Las dosis de ayer se pueden registrar hasta las 6:00.** Justo después de medianoche aparece una sección «Yesterday's doses» con las que siguen sin registrar (y las que registres desde medianoche, para poder deshacerlas). No cuentan para el progreso de hoy. Cambia `LATE_LOGGING_UNTIL` en `helpers.py` para mover el límite.
 - **La desactivación empieza mañana.** Las dosis restantes de hoy siguen disponibles hasta medianoche y el historial permanece en los informes.

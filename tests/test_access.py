@@ -1,7 +1,5 @@
 """Authentication, ownership and CSRF."""
 
-import pytest
-
 from conftest import dosely
 from support import add_medication, intake_at, set_status
 

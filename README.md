@@ -31,6 +31,8 @@ It's deliberately small: no push notifications, no extra dashboards, no analytic
 ## Good to know
 
 - **Progress counts doses, not units.** A dose of 2 tablets counts as one dose; units appear as secondary detail.
+- **Usernames ignore capitalization and accents.** `Ana`, `ANA` and `ａｎａ` are one account, and so are `José` and `JOSÉ`. They are stored in that normalized form (your display name keeps its capitalization).
+- **Deleting an account is permanent.** *Delete account* in the account menu removes your medications, schedules and dose history. Any other browser still signed in to that account is signed out on its next request.
 - **A new medication starts when you add it.** Doses scheduled earlier that same day aren't expected: they don't appear on Today and don't count as missed in the report. The same goes for a new time you add to an existing medication; changing only the amount or weekdays of an existing time keeps that dose as it was.
 - **Yesterday's doses can be logged until 6:00 AM.** Right after midnight, a "Yesterday's doses" section lists the ones still unlogged (plus any you logged since midnight, so you can undo them). They don't count toward today's progress. Change `LATE_LOGGING_UNTIL` in `helpers.py` to move the cutoff.
 - **Deactivation starts tomorrow.** Today's remaining doses stay available until midnight, and history remains in reports.

@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -15,6 +16,18 @@ def connect_db():
     connection.execute("PRAGMA foreign_keys = ON")
     connection.execute("PRAGMA busy_timeout = 5000")
     return connection
+
+
+def normalize_username(value):
+    """Canonical form of a username: what is stored and what every lookup compares.
+
+    NFKC makes look-alike spellings equal (a precomposed "é" and an "e" followed by a combining
+    accent, full-width letters) and casefold() ignores capitalization in any alphabet. SQLite's
+    LOWER() only handles ASCII, so with it "josé" and "JOSÉ" would be two different accounts.
+    It lives here, and not in helpers.py, because the migration below needs it and helpers.py
+    already imports this module.
+    """
+    return unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", value).casefold())
 
 
 @contextmanager
@@ -35,32 +48,10 @@ def db_transaction():
         connection.close()
 
 
-def _migrate(conn):
-    """Bring a database created by an older version up to the current schema.
-
-    schema.sql only creates tables that do not exist, so columns added later are added here.
-    """
-    schedule_columns = {row["name"] for row in conn.execute("PRAGMA table_info(schedules)")}
-    if "start_time" not in schedule_columns:
-        # Existing rows get NULL, which means "expected all day": nothing changes for them.
-        conn.execute("ALTER TABLE schedules ADD COLUMN start_time TEXT")
-
-
 def init_db():
     conn = connect_db()
     try:
-        try:
-            conn.executescript(SCHEMA.read_text(encoding="utf-8"))
-        except sqlite3.IntegrityError as error:
-            # The case-insensitive username index cannot be built while two
-            # accounts differ only by letter case. Fail with an actionable message.
-            raise RuntimeError(
-                "Dosely found usernames that differ only by letter case (for example "
-                "'ana' and 'ANA') and cannot enforce case-insensitive sign-in. "
-                "Rename or delete one of those accounts in the users table, then start "
-                "Dosely again."
-            ) from error
-        _migrate(conn)
+        conn.executescript(SCHEMA.read_text(encoding="utf-8"))
     finally:
         conn.close()
 

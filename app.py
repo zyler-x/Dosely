@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 from flask import Flask, Response, abort, flash, redirect, render_template, request, session, url_for
 from flask_session import Session
 from flask_wtf.csrf import CSRFError, CSRFProtect
-from init_db import init_db, DB
+from init_db import init_db, DB, normalize_username
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from helpers import (
@@ -76,8 +76,7 @@ csrf = CSRFProtect(app)
 # Create the database on first run and migrate an existing one to the current schema.
 init_db()
 
-# Create the tables on first run. schema.sql only creates tables that are missing; it does not
-# migrate existing ones.
+# Configure CS50 Library to use SQLite database
 db = SQL(f"sqlite:///{DB}")
 
 
@@ -94,7 +93,23 @@ def inject_current_user_name():
             session["user_name"] = user_name
     return {"current_user_name": user_name or ""}
 
-@app.after_request 
+
+# The account may have been deleted from another device while this browser stayed signed in.
+# Without this check the old session keeps opening pages and fails with a 500 when saving anything.
+# It is a before_request hook, not part of login_required, because /login sends signed-in people
+# to the home page: checking later would bounce between the two. User ids are AUTOINCREMENT and
+# never reused, so an old id can never match a newer account.
+@app.before_request
+def sign_out_deleted_accounts():
+    user_id = session.get("user_id")
+    if user_id is None or request.endpoint == "static":
+        return
+    if not db.execute("SELECT 1 FROM users WHERE id = ?", user_id):
+        session.clear()
+        flash("That account no longer exists. Sign in or create a new account.", "danger")
+
+
+@app.after_request
 def after_request(response):
     """Ensure responses aren't cached"""
     if request.endpoint != "static":
@@ -626,7 +641,7 @@ def login():
                 errors=["The username or password is incorrect. Please try again."],
             )
 
-        rows = db.execute("SELECT * FROM users WHERE LOWER(username) = LOWER(?)", username)
+        rows = db.execute("SELECT * FROM users WHERE username = ?", normalize_username(username))
 
         if len(rows) == 1 and check_password_hash(rows[0]["hash"], password):
             session.clear()
@@ -651,6 +666,7 @@ def register():
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         username = request.form.get("username", "").strip()
+        username_key = normalize_username(username)  # what gets stored and compared
         password = request.form.get("password", "")
         confirmation = request.form.get("confirmation", "")
         errors = []
@@ -663,7 +679,7 @@ def register():
             errors.append("Choose a username.")
         elif len(username) > MAX_USERNAME_LENGTH:
             errors.append(f"Choose a username with {MAX_USERNAME_LENGTH} characters or fewer.")
-        elif db.execute("SELECT id FROM users WHERE LOWER(username) = LOWER(?)", username):
+        elif db.execute("SELECT id FROM users WHERE username = ?", username_key):
             errors.append("That username is already in use. Choose another one.")
         if len(password) < 8:
             errors.append("Choose a password with at least 8 characters.")
@@ -678,7 +694,7 @@ def register():
             try:
                 user_id = db.execute(
                     "INSERT INTO users (username, hash, name) VALUES (?, ?, ?)",
-                    username,
+                    username_key,
                     generate_password_hash(password),
                     name,
                 )
@@ -712,8 +728,8 @@ def logout():
     return redirect("/login")
 
 
-# Dosely account deletion, adapted to permanently remove the signed-in user and
-# every medication row that belongs to them before ending the session.
+# Permanently delete the signed-in account with all its medications, schedules and dose history
+# (see delete_user_account), end the session and send the person back to the sign-in page.
 @app.route("/account/delete", methods=["POST"])
 @login_required
 def delete_account():
@@ -730,7 +746,7 @@ def delete_account():
     )
     return redirect(url_for("login"))
 
-    
+
 def append_medication_errors(values, errors, stock_current, stock_min):
     """Server-side limits shared by add and edit; HTML maxlength is only a hint."""
     if not values["name"]:

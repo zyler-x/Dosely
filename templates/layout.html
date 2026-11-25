@@ -70,7 +70,7 @@
             <div class="mt-3 flex flex-col items-stretch gap-2 border-t border-slate-200 pt-3 lg:mt-0 lg:flex-row lg:items-center lg:gap-4 lg:border-0 lg:pt-0">
               {% if session.get("user_id") %}
                 <div class="flex min-w-0 items-center justify-between gap-3 lg:justify-end">
-                  {# Flowbite dropdown menu, adapted to the Dosely account name and destructive account action: https://flowbite.com/docs/components/dropdowns/. #}
+                  {# Account dropdown, based on Flowbite: https://flowbite.com/docs/components/dropdowns/ #}
                   <div class="relative min-w-0">
                     <button type="button"
                             id="account-menu-button"
@@ -151,7 +151,7 @@
       </p>
     </footer>
     {% if session.get("user_id") %}
-    <!-- Flowbite default modal, adapted for confirming permanent account deletion: https://flowbite.com/docs/components/modal/. -->
+    {# Confirmation modal before deleting the account. Based on Flowbite's default modal: https://flowbite.com/docs/components/modal/ #}
     <div id="delete-account-modal"
          tabindex="-1"
          aria-hidden="true"

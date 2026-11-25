@@ -59,8 +59,9 @@ CREATE INDEX IF NOT EXISTS idx_intakes_scheduled_at
 CREATE INDEX IF NOT EXISTS idx_schedules_medication_dates
     ON schedules(medication_id, start_date, end_date);
 
--- Usernames are identifiers, so ANA and ana must be the same account. SQLite's
--- UNIQUE constraint is case-sensitive, so enforce case-insensitive uniqueness
--- with an expression index that matches the LOWER(username) lookups in app.py.
+-- Usernames are identifiers, so ANA and ana must be the same account. The app stores them in
+-- the canonical form of normalize_username() (NFKC + casefold, any alphabet) and compares only
+-- that. This index is a safety net underneath: SQLite's UNIQUE is case-sensitive and LOWER()
+-- only handles ASCII, so it stops a direct INSERT from creating an ASCII case variant.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_nocase
     ON users(LOWER(username));

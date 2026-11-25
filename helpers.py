@@ -618,8 +618,8 @@ def update_medication_record(
             ),
         )
         _reconcile_schedules(connection, medication_id, parsed_schedules, today, now_time)
-        
-        
+
+
 # Change a dose's status and the medication's stock in one SQLite transaction, so the two can
 # never get out of sync.
 def set_intake_status(intake_id, user_id, requested_status):
