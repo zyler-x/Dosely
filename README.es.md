@@ -25,7 +25,7 @@ Es deliberadamente pequeño: sin notificaciones push, sin paneles adicionales y 
 1. Crea una cuenta.
 2. Añade un medicamento con su concentración, forma, stock actual y uno o varios horarios. Define el umbral de stock bajo en días (7 por defecto).
 3. Abre **Today** y marca cada dosis como tomada u omitida.
-4. Revisa **Medications** para reponer stock o desactivar algo que ya no tomas.
+4. Revisa **Medications** para reponer stock, exportar tus horarios a un calendario o desactivar algo que ya no tomas.
 5. Usa **Report** para elegir un rango de fechas, revisar la adherencia e imprimirla.
 
 ## Conviene saberlo
@@ -112,7 +112,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-Las pruebas usan una base de datos temporal y un reloj congelado, así que nunca tocan `pillbox.db`. `tests/test_known_gaps.py` recoge problemas abiertos como fallos esperados (`xfail`); cuando se arregla uno, pytest pedirá quitar su marca.
+Las pruebas usan una base de datos temporal y un reloj congelado, así que nunca tocan `pillbox.db`. Cubren cuentas y acceso, nombres de usuario, stock, registro tardío, edición de horarios, la exportación al calendario y el borrado de cuentas.
 
 ## Estructura del proyecto
 
@@ -129,10 +129,11 @@ tests/            Suite de pytest (ver Pruebas)
 
 ## Notas
 
-- **¿Los estilos no se actualizan?** Recompila `static/css/output.css` o mantén `npm run css:watch` en ejecución.
+- **¿Los estilos no se actualizan?** Recompila `static/css/output.css` con `npx @tailwindcss/cli -i ./assets/input.css -o ./static/css/output.css`, o mantén `npm run css:watch` en ejecución.
 - **¿El menú o el selector de hora no funciona?** Necesitan los recursos del CDN; comprueba tu conexión.
 - **¿Quieres empezar de cero?** Elimina `pillbox.db` y `flask_session/`; la base de datos se recrea en el siguiente arranque.
-- **¿Cambiaste el esquema?** Las columnas que añaden las versiones nuevas (`schedules.start_time` hasta ahora) se añaden solas al arrancar y las filas existentes siguen funcionando; haz una copia de `pillbox.db` antes de actualizar. Para cualquier otro cambio en `schema.sql`, elimina `pillbox.db` y vuelve a iniciar la aplicación para que se recree.
+- **¿Cambiaste el esquema?** Al arrancar se crean las tablas e índices que falten, pero no se modifican las tablas que ya existen. Si actualizas desde una versión anterior cuya base de datos no tiene las columnas nuevas (por ejemplo `schedules.start_time`), haz una copia de `pillbox.db` y añádelas a mano (`ALTER TABLE schedules ADD COLUMN start_time TEXT;`) o elimina `pillbox.db` para que se recree. Lo mismo vale para cualquier otro cambio en `schema.sql`.
+- **¿Actualizas una base de datos con nombres de usuario duplicados?** Los nombres de usuario son únicos ignorando mayúsculas, así que una base de datos que contenga `ana` y `ANA` no puede arrancar. Renombra o elimina una de esas cuentas primero.
 - Las contraseñas se guardan con hash, los formularios están protegidos con CSRF, las entradas tienen límites en el servidor y todo se queda en tu máquina. Define una `SECRET_KEY` real antes de publicarla en internet.
 - Hecho con Flask, SQLite, Jinja, Tailwind CSS 4, Flowbite, Flatpickr y JavaScript sin frameworks.
 

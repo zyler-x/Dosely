@@ -25,7 +25,7 @@ It's deliberately small: no push notifications, no extra dashboards, no analytic
 1. Create an account.
 2. Add a medication with its strength, form, current stock, and one or more schedules. Set the low-stock threshold in days (7 by default).
 3. Open **Today** and mark each dose as taken or skipped.
-4. Check **Medications** to refill stock or deactivate something you no longer take.
+4. Check **Medications** to refill stock, export your schedule to a calendar, or deactivate something you no longer take.
 5. Use **Report** to pick a date range, review adherence, and print it.
 
 ## Good to know
@@ -112,7 +112,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-Tests run against a temporary database and a frozen clock, so they never touch `pillbox.db`. `tests/test_known_gaps.py` lists open problems as expected failures (`xfail`); when one gets fixed, pytest will ask you to remove its marker.
+Tests run against a temporary database and a frozen clock, so they never touch `pillbox.db`. They cover accounts and access, usernames, stock, late logging, schedule editing, the calendar export and account deletion.
 
 ## Project layout
 
@@ -129,10 +129,11 @@ tests/            Pytest suite (see Tests)
 
 ## Notes
 
-- **Styles not updating?** Rebuild `static/css/output.css` or keep `npm run css:watch` running.
+- **Styles not updating?** Rebuild `static/css/output.css` with `npx @tailwindcss/cli -i ./assets/input.css -o ./static/css/output.css`, or keep `npm run css:watch` running.
 - **Menu or time picker not working?** They need the CDN assets, so check your connection.
 - **Starting over?** Delete `pillbox.db` and `flask_session/`; the database is recreated on the next run.
-- **Schema changes?** Columns added by newer versions (`schedules.start_time` so far) are added automatically on startup and existing rows keep working; back up `pillbox.db` before upgrading. For any other change to `schema.sql`, delete `pillbox.db` and restart so it is recreated.
+- **Schema changes?** Startup creates any missing tables and indexes, but it does not alter tables that already exist. If you upgrade from an older version whose database lacks newer columns (for example `schedules.start_time`), back up `pillbox.db` and either add them by hand (`ALTER TABLE schedules ADD COLUMN start_time TEXT;`) or delete `pillbox.db` so it is recreated. The same applies after any other change to `schema.sql`.
+- **Upgrading a database with duplicate usernames?** Usernames are unique ignoring case, so a database that contains both `ana` and `ANA` cannot start. Rename or delete one of those accounts first.
 - Passwords are hashed, forms are CSRF-protected, inputs have server-side limits, and everything stays on your machine. Set a real `SECRET_KEY` before putting it online.
 - Made with Flask, SQLite, Jinja, Tailwind CSS 4, Flowbite, Flatpickr, and JavaScript.
 

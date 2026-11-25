@@ -24,8 +24,7 @@ def normalize_username(value):
     NFKC makes look-alike spellings equal (a precomposed "é" and an "e" followed by a combining
     accent, full-width letters) and casefold() ignores capitalization in any alphabet. SQLite's
     LOWER() only handles ASCII, so with it "josé" and "JOSÉ" would be two different accounts.
-    It lives here, and not in helpers.py, because the migration below needs it and helpers.py
-    already imports this module.
+    It lives here, and not in helpers.py, because helpers.py already imports this module.
     """
     return unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", value).casefold())
 
