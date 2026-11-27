@@ -73,7 +73,7 @@ Session(app)
 app.config["WTF_CSRF_TIME_LIMIT"] = None
 csrf = CSRFProtect(app)
 
-# Create the database on first run and migrate an existing one to the current schema.
+# Create the database on first run.
 init_db()
 
 # Configure CS50 Library to use SQLite database

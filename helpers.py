@@ -826,7 +826,7 @@ def get_low_stock_medications(db, user_id, today=None):
     low_stock.sort(key=lambda medication: (medication["days_left"], medication["name"].casefold()))
     return low_stock
 
-
+# Developed with help from Claude and then reviewed and tested by me
 # Adherence report for a date range. Schedules are versioned, so each day is judged against the
 # schedule that was in force that day. Doses that were never logged have no row: they are derived
 # here and never saved.
