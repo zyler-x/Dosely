@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 BASE = Path(__file__).parent
-DB = Path(os.environ.get("PILLBOX_DB", BASE / "pillbox.db"))
+DB = Path(os.environ.get("PILLBOX_DB", BASE / "demo.db"))
 SCHEMA = BASE / "schema.sql"
 
 

@@ -6,30 +6,6 @@ from flask import redirect, render_template, session
 
 from init_db import db_transaction
 
-def apology(message, code=400):
-    """Render message as an apology to user."""
-
-    def escape(s):
-        """
-        Escape special characters.
-
-        https://github.com/jacebrowning/memegen#special-characters
-        """
-        for old, new in [
-            ("-", "--"),
-            (" ", "-"),
-            ("_", "__"),
-            ("?", "~q"),
-            ("%", "~p"),
-            ("#", "~h"),
-            ("/", "~s"),
-            ('"', "''"),
-        ]:
-            s = s.replace(old, new)
-        return s
-
-    return render_template("apology.html", top=code, bottom=escape(message)), code
-
 
 def login_required(f):
     """
@@ -826,7 +802,6 @@ def get_low_stock_medications(db, user_id, today=None):
     low_stock.sort(key=lambda medication: (medication["days_left"], medication["name"].casefold()))
     return low_stock
 
-# Developed with help from Claude and then reviewed and tested by me
 # Adherence report for a date range. Schedules are versioned, so each day is judged against the
 # schedule that was in force that day. Doses that were never logged have no row: they are derived
 # here and never saved.
