@@ -80,7 +80,7 @@ flask --app app run --debug
 
 Open <http://127.0.0.1:5000>, create an account, and add a medication. `init_db.py` is optional: the app creates the database on first run if it's missing.
 
-**Editing the styles (optional).** Run `npm install` once, then keep `npm run css:watch` running in a separate terminal. For a one-off rebuild: `npx @tailwindcss/cli -i ./assets/input.css -o ./static/css/output.css`.
+**Editing the styles (optional).** Run `npm install` once, then keep `npm run css:watch` running in a separate terminal. For a one-off rebuild: `npm run css:build`.
 
 ## Configuration
 
@@ -128,10 +128,6 @@ package.json        Tailwind CLI, used only to rebuild styles
 - **Starting over?** Delete `pillbox.db` and `flask_session/`; the database is recreated on the next run.
 - **Database from an older version?** Startup creates missing tables and indexes but does not alter existing ones. Back up `pillbox.db`, then either add the missing column by hand (for example `ALTER TABLE schedules ADD COLUMN start_time TEXT;`) or delete it so it is recreated. A database with both `ana` and `ANA` cannot start, because usernames are unique ignoring case: rename or delete one of those accounts first.
 - Passwords are hashed, forms are CSRF-protected, and inputs have server-side limits. Don't commit `pillbox.db`: it can contain real medication data. It, `flask_session/`, and `.env` are already ignored.
-
-## Use of AI
-
-Claude and ChatGPT were used as help and consultation throughout the project: to plan it, to compare implementation options for several features, to review the code, to test the final version, and to help draft this README. Where a piece of code was substantially shaped by an AI suggestion, a comment in the source says so. The code was reviewed, run, and tested by the author, who is responsible for all of it.
 
 ## Made with
 

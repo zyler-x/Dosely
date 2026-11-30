@@ -1,11 +1,16 @@
 {
   "name": "dosely",
   "version": "1.0.0",
+  "private": true,
   "description": "Dosely — medication tracker",
   "scripts": {
+    "css:build": "tailwindcss -i ./assets/input.css -o ./static/css/output.css",
     "css:watch": "tailwindcss -i ./assets/input.css -o ./static/css/output.css --watch"
   },
-  "dependencies": {
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",
     "tailwindcss": "^4.3.5"
   }
